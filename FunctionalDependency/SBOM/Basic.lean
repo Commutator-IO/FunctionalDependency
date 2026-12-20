@@ -114,8 +114,8 @@ def SpdxDoc.PurlFD (D : SpdxDoc) : Prop :=
   ∀ p q, D.purl p = D.purl q →
     D.name p = D.name q ∧ D.version p = D.version q ∧ D.supplier p = D.supplier q
 
-/-- **The component table exists.** The attributes of the packages come from a component table, keyed
-injectively by package URL and with every component used, exactly when the package URL
+/-- **The component table exists.** The attributes of the packages come from a component table,
+keyed injectively by package URL and with every component used, exactly when the package URL
 determines name, version and supplier. -/
 theorem SpdxDoc.exists_componentTable_iff (D : SpdxDoc) :
     (∃ (C : Type) (key : D.Pkg → C) (url : C → String) (attr : C → String × String × String),
