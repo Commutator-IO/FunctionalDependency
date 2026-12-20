@@ -16,7 +16,7 @@
 % Les notes en drapeau prennent plus de place que footmisc ne l'estime : on
 % majore l'estimation de chaque note, sans changer leur mise en page.
 \makeatletter
-\patchcmd{\H@@footnotetext}{\dimexpr\wd\FN@tempboxa *}{\dimexpr(\wd\FN@tempboxa+2.5em) *}{}{\PackageWarning{article-fr}{footmisc patch failed}}
+\patchcmd{\H@@footnotetext}{\dimexpr\wd\FN@tempboxa *}{\dimexpr(\wd\FN@tempboxa+5em) *}{}{\PackageWarning{article-fr}{footmisc patch failed}}
 \makeatother
 \usepackage{tikz}
 \usetikzlibrary{babel}
@@ -34,7 +34,7 @@
 % Les longs noms Lean peuvent se couper après un tiret bas ou un point.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Sources Lean, citées à un commit fixé de FunctionalDependency.
-\newcommand{\leancommit}{f5b1a833b980bf09d71194256b3138e6601ecb06}
+\newcommand{\leancommit}{cd3be926fc21c0616f77c48f0a3d7fe04581f042}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -51,6 +51,11 @@
 \newcommand{\RI}[2]{\LL{Eurocode/RealIfc}{#1}{#2}}
 \newcommand{\AK}[2]{\LL{Process/Alkylation}{#1}{#2}}
 \newcommand{\AR}[2]{\LL{Armstrong}{#1}{#2}}
+\newcommand{\CL}[2]{\LL{Closure}{#1}{#2}}
+\newcommand{\BC}[2]{\LL{BoyceCodd}{#1}{#2}}
+\newcommand{\FC}[2]{\LL{FastCheck}{#1}{#2}}
+\newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
+\newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \begin{document}
@@ -71,7 +76,9 @@ l'autre par des tests sur quelques fichiers. Nous énonçons la condition sous l
 rien, une dépendance fonctionnelle, et nous démontrons dans l'assistant de preuve Lean~4, avec la
 bibliothèque Mathlib, qu'elle est nécessaire et suffisante pour toute table, ainsi que les
 théorèmes classiques de Heath et de Fagin sur la décomposition sans perte et le théorème
-d'Armstrong sur le raisonnement avec plusieurs dépendances. Nous lisons ensuite la même condition
+d'Armstrong sur le raisonnement avec plusieurs dépendances. Nous démontrons aussi la correction des
+algorithmes qui en découlent : calculer les conséquences de dépendances, découper une table en forme
+normale de Boyce--Codd, compter les lignes qui contredisent une dépendance. Nous lisons ensuite la même condition
 dans trois cadres : la maquette numérique et le modèle de calcul d'un portique en acier, où les
 vérifications de section des Eurocodes donnent le même verdict des deux côtés ; la nomenclature
 d'un flux de raffinerie, où la formule brute porte le bilan matière mais pas la différence entre
@@ -302,6 +309,55 @@ Une vérification de section, qui lit l'aire et la limite d'élasticité, ne dé
 profilé et de la nuance. La clôture $X^+$ sert aussi aux bases de données à trouver les clés d'une
 table : $X$ est une clé quand $X^+$ contient toutes les colonnes.
 
+\subsection{Calculer, découper, réparer, mettre à jour}
+
+\emph{Calculer une clôture.} Un algorithme donne la clôture $X^+$~\cite{beeri1979} : on part de $X$
+et, tant qu'une dépendance $W\to Z$ de $F$ a $W$ dans l'ensemble courant mais pas $Z$, on ajoute $Z$.
+Chaque dépendance sert au plus une fois, donc l'algorithme s'arrête, et il renvoie exactement
+$X^+$.\footnote{\CL{42}{attrClosure}, \CL{128}{mem\_attrClosure\_iff}.} On peut alors décider par le
+calcul si une dépendance découle d'autres dépendances, et si un ensemble de colonnes suffit à
+identifier une ligne.\footnote{\CL{122}{derives\_iff\_subset\_attrClosure}, \CL{139}{isSuperkey\_iff}.}
+Avec profilé $\to$ aire et nuance $\to$ limite d'élasticité, la clôture de (profilé, nuance) contient
+l'aire et la limite d'élasticité, et celle du profilé seul ne contient pas la limite d'élasticité.
+
+\emph{Découper une table jusqu'au bout.} Un ensemble de colonnes $S$ est en \emph{forme normale de
+Boyce--Codd} quand tout $X\subseteq S$ qui détermine une colonne de $S$ hors de $X$ détermine $S$
+tout entier. Si un $X$ contredit cette condition, on découpe $S$ en deux : les colonnes que $X$
+détermine, et $X$ avec les autres ; puis on recommence sur chaque partie.
+
+\begin{theorem}\label{th:bcnf}
+Cette procédure s'arrête. Chaque partie obtenue est en forme normale de Boyce--Codd, chaque colonne
+est dans une partie, et les parties ne perdent rien : dans toute table qui satisfait $F$, si une
+ligne coïncide sur chaque partie avec une ligne de la table, elle coïncide sur $S$ tout entier avec
+une même ligne de la table.\footnote{\BC{74}{decompose}, \BC{100}{bcnf\_of\_mem\_decompose},
+\BC{120}{exists\_mem\_decompose}, \BC{138}{lossless\_decompose}.}
+\end{theorem}
+
+\begin{proof}
+Les deux parties ont moins de colonnes que $S$ : la première parce que $X$ ne détermine pas $S$ tout
+entier, la seconde parce qu'il lui manque une colonne que $X$ détermine. La procédure s'arrête donc,
+et seulement sur des parties où rien ne contredit la condition. Pour la dernière affirmation, on
+raisonne par récurrence. Une ligne $t$ coïncide avec une ligne $u$ sur la première partie et avec une
+ligne $v$ sur la seconde. Les deux parties contiennent $X$, donc $u$ et $v$ coïncident sur $X$, puis
+sur tout ce que $X$ détermine ; $v$ coïncide alors avec $t$ sur la première partie aussi.
+\end{proof}
+
+Le théorème ne dit rien des dépendances de $F$ à cheval sur deux parties : les vérifier peut obliger
+à rejoindre ces parties, limite connue de cette forme normale.
+
+\emph{Réparer une table.} Quand $X\to Y$ échoue, son \emph{défaut} est le plus petit nombre de lignes
+à retirer pour qu'elle soit satisfaite sur les autres~\cite{kivinen1995}. Le meilleur choix garde,
+pour chaque valeur de $X$, les lignes qui portent sa valeur de $Y$ la plus fréquente, et le défaut
+est nul exactement quand la dépendance est
+satisfaite.\footnote{\AP{89}{defect\_isLeast}, \AP{101}{defect\_eq\_zero\_iff}.} Le défaut mesure à
+quelle distance un fichier se trouve d'être convertible, alors que la vérification répond seulement
+par oui ou non.
+
+\emph{Mettre à jour.} Dans la table séparée, changer la valeur attachée à une clé la change pour
+toutes les lignes qui renvoient à cette clé, et la dépendance reste satisfaite. Dans la table à plat,
+changer la valeur sur une seule ligne rompt la dépendance dès qu'une autre ligne a la même
+clé.\footnote{\UP{27}{holds\_update\_entry}, \UP{39}{not\_holds\_update\_row}.}
+
 \subsection{La même question dans trois langages}
 
 Rien de ce qui précède n'utilise autre chose que des ensembles et des fonctions ; on peut donc
@@ -316,8 +372,8 @@ $R$ par la relation d'équivalence \og même valeur de $X$\fg{}.
 conception des bases de données~\cite{codd1970} : en forme normale de Boyce--Codd, toute
 dépendance fonctionnelle non triviale a une clé à sa gauche (la troisième forme normale relâche
 un peu cette condition), de sorte que chaque fait est stocké une seule fois et qu'une mise à jour
-ne peut pas mettre deux copies en désaccord. Découper une table le long d'une dépendance est
-l'étape qui mène à ces formes.
+ne peut pas mettre deux copies en désaccord. Le théorème~\ref{th:bcnf} atteint cette forme par
+découpages successifs.
 
 \emph{Algorithmes.} Savoir si $X\to Y$ est satisfaite dans une table finie est décidable. La
 définition donne un test quadratique, qui compare toutes les paires de lignes, que Lean exécute et
@@ -325,7 +381,9 @@ dont il démontre la correction :\footnote{\BA{108}{check}, \BA{111}{check\_iff}
 $(355,7850)$, $(355,7850)$, $(235,7850)$ il répond vrai, et sur $(355,7850)$, $(355,7800)$ faux.
 En pratique on regroupe les lignes par valeur de $X$, au moyen d'un tri ou d'une table de hachage,
 et l'on cherche un groupe qui porte deux valeurs de $Y$ ; cela prend un temps $O(n\log n)$, ou
-$O(n)$ en moyenne, et c'est ce que fait le script de la section~\ref{sec:tool}. Les groupes fautifs
+$O(n)$ en moyenne, et c'est ce que fait le script de la section~\ref{sec:tool}. Lean démontre aussi que trier les lignes et
+comparer seulement les voisines donne la même réponse que comparer toutes les
+paires ;\footnote{\FC{79}{checkFast\_eq\_check}.} les temps de calcul ne sont pas formalisés. Les groupes fautifs
 sont exactement les lignes qu'un utilisateur doit corriger.
 
 \subsection{L'apport des théorèmes pour l'ingénieur}
@@ -855,7 +913,8 @@ de résistance : 24 des 25 fichiers échouent à cette vérification, le dernier
 matériau, donc le côté calcul ajoute toujours la nuance. Enfin, la dépendance fonctionnelle
 elle-même échoue une fois, dans une maison d'exemple où le nom \texttt{30mm\_Square} désigne un
 rectangle sur 13 barres et un contour quelconque sur 5 ; normaliser ce fichier en une table des
-profilés obligerait à choisir entre les deux. Les 20 paires de nomenclatures, d'\texttt{alpine} à
+profilés obligerait à choisir entre les deux ; son défaut est de 5~barres
+sur~18.\footnote{\AP{119}{defect\_thirteen\_five}.} Les 20 paires de nomenclatures, d'\texttt{alpine} à
 \texttt{traefik} et de 1 à 349 composants, se comportent toutes comme la paire \texttt{nginx} de
 la section~\ref{sec:data} : les deux dépendances fonctionnelles sont satisfaites, les arêtes de
 dépendance concordent, et l'image elle-même est la seule URL de paquet listée uniquement dans
@@ -1003,6 +1062,12 @@ relationships}, dans\,: Information Processing~74 (Proc.\ IFIP Congress), North-
 580--583.
 \bibitem{fagin1977} R.~Fagin, \emph{Multivalued dependencies and a new normal form for relational
 databases}, ACM Transactions on Database Systems 2 (1977), 262--278, \doi{10.1145/320557.320571}.
+\bibitem{beeri1979} C.~Beeri, P.~A.~Bernstein, \emph{Computational problems related to the design
+of normal form relational schemas}, ACM Transactions on Database Systems 4(1) (1979) 30--59,
+\doi{10.1145/320064.320066}.
+\bibitem{kivinen1995} J.~Kivinen, H.~Mannila, \emph{Approximate inference of functional
+dependencies from relations}, Theoretical Computer Science 149(1) (1995) 129--149,
+\doi{10.1016/0304-3975(95)00028-U}.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface
 specification v1.1 (version 3.11, 10~mai 2011),
 \url{https://www.colan.org/specifications/thermodynamics-and-physical-properties-interface-specification-v1-1/}.

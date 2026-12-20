@@ -10,6 +10,12 @@
 \renewcommand{\footnotelayout}{\RaggedRight}
 \usepackage{booktabs,array}
 \usepackage{hyperref}
+\usepackage{etoolbox}
+% Ragged notes take more room than footmisc estimates: raise the estimate of each note, without
+% changing their layout.
+\makeatletter
+\patchcmd{\H@@footnotetext}{\dimexpr\wd\FN@tempboxa *}{\dimexpr(\wd\FN@tempboxa+2.5em) *}{}{\PackageWarning{article}{footmisc patch failed}}
+\makeatother
 \usepackage{tikz}
 \usepackage{tikz-cd}
 \theoremstyle{plain}
@@ -25,7 +31,7 @@
 % Long Lean names may break after an underscore or a dot.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Lean sources, cited at a fixed commit of FunctionalDependency.
-\newcommand{\leancommit}{f5b1a833b980bf09d71194256b3138e6601ecb06}
+\newcommand{\leancommit}{cd3be926fc21c0616f77c48f0a3d7fe04581f042}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -42,6 +48,11 @@
 \newcommand{\RI}[2]{\LL{Eurocode/RealIfc}{#1}{#2}}
 \newcommand{\AK}[2]{\LL{Process/Alkylation}{#1}{#2}}
 \newcommand{\AR}[2]{\LL{Armstrong}{#1}{#2}}
+\newcommand{\CL}[2]{\LL{Closure}{#1}{#2}}
+\newcommand{\BC}[2]{\LL{BoyceCodd}{#1}{#2}}
+\newcommand{\FC}[2]{\LL{FastCheck}{#1}{#2}}
+\newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
+\newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \title{When can a table be split without loss?\\Functional dependencies in Lean, with three
@@ -62,7 +73,9 @@ translation between the two shapes is usually validated by tests on a few files.
 condition under which it loses nothing, a functional dependency, and prove in the Lean~4 proof
 assistant, with the Mathlib library, that it is necessary and sufficient for every table, together
 with the classical theorems of Heath and Fagin on lossless decomposition and Armstrong's
-theorem on reasoning with several dependencies. We then read the same condition in three
+theorem on reasoning with several dependencies. The algorithms that follow from them, for computing
+the consequences of dependencies, splitting a table into Boyce--Codd normal form and counting the
+rows that violate a dependency, are proved correct as well. We then read the same condition in three
 settings: the building information model and the structural analysis model of a steel portal
 frame, where the Eurocode cross-section checks give the same verdict on both sides; the bill of
 materials of a refinery stream, where the molecular formula carries the material balance but not
@@ -274,6 +287,52 @@ check on a cross-section, which reads the area and the yield strength, therefore
 the profile and the grade. The closure $X^+$ is also what databases compute to find the keys of a
 table: $X$ is a key when $X^+$ contains every column.
 
+\subsection{Computing, splitting, repairing, updating}
+
+\emph{Computing a closure.} The closure $X^+$ is found by an algorithm~\cite{beeri1979}: start from
+$X$, and as long as some dependency $W\to Z$ of $F$ has $W$ inside the current set but not $Z$, add
+$Z$. Each dependency is used at most once, so the algorithm stops, and it returns exactly
+$X^+$.\footnote{\CL{42}{attrClosure}, \CL{128}{mem\_attrClosure\_iff}.} Whether a dependency follows from
+others, and whether a set of columns is enough to identify a row, can then be decided by
+computation.\footnote{\CL{122}{derives\_iff\_subset\_attrClosure}, \CL{139}{isSuperkey\_iff}.} With
+profile $\to$ area and grade $\to$ yield strength, the closure of (profile, grade) contains the area
+and the yield strength, and that of the profile alone does not contain the yield strength.
+
+\emph{Splitting a table completely.} A set of columns $S$ is in \emph{Boyce--Codd normal form} when
+any $X\subseteq S$ that determines a column of $S$ outside $X$ determines all of $S$. If some $X$
+violates this, split $S$ into the columns that $X$ determines, and $X$ together with the others;
+then start again on each part.
+
+\begin{theorem}\label{th:bcnf}
+This procedure stops. Every part it returns is in Boyce--Codd normal form, every column is in some
+part, and the parts lose nothing: in any table that satisfies $F$, if a row agrees on each part
+with some row of the table, it agrees on all of $S$ with a single row of the
+table.\footnote{\BC{74}{decompose}, \BC{100}{bcnf\_of\_mem\_decompose}, \BC{120}{exists\_mem\_decompose},
+\BC{138}{lossless\_decompose}.}
+\end{theorem}
+
+\begin{proof}
+Both parts have fewer columns than $S$: the first because $X$ does not determine all of $S$, the
+second because it leaves out a column that $X$ determines. The procedure therefore stops, and it
+stops only on parts without a violation. For the last claim, reason by induction. A row $t$ agrees
+with a row $u$ on the first part and with a row $v$ on the second. Both parts contain $X$, so $u$ and
+$v$ agree on $X$, hence on everything $X$ determines; $v$ then agrees with $t$ on the first part too.
+\end{proof}
+
+The theorem says nothing about the dependencies of $F$ that straddle two parts: checking them may
+require joining the parts again, a known limit of this normal form.
+
+\emph{Repairing a table.} When $X\to Y$ fails, its \emph{defect} is the least number of rows to remove
+so that it holds on the others~\cite{kivinen1995}. The best choice keeps, for each value of $X$, the
+rows that carry its most frequent value of $Y$, and the defect is zero exactly when the dependency
+holds.\footnote{\AP{89}{defect\_isLeast}, \AP{101}{defect\_eq\_zero\_iff}.} The defect measures how far a
+file is from being convertible, while the check only answers yes or no.
+
+\emph{Updating.} In the separate table, changing the value attached to a key changes it for every row
+that refers to that key, and the dependency still holds. In the flat table, changing the value on one
+row breaks the dependency as soon as another row has the same
+key.\footnote{\UP{27}{holds\_update\_entry}, \UP{39}{not\_holds\_update\_row}.}
+
 \subsection{The same question in three languages}
 
 Nothing above uses more than sets and functions, so the question can be put in whichever language
@@ -287,15 +346,17 @@ equivalence relation ``same value of $X$''.
 \emph{Relational databases.} Theorem~\ref{th:heath} is the reason behind the normal forms of
 database design~\cite{codd1970}: in Boyce--Codd normal form every functional dependency that is
 not trivial has a key on its left (third normal form relaxes this slightly), so that each fact is
-stored once and an update cannot make two copies disagree. Splitting a table along a dependency is the step that
-reaches these forms.
+stored once and an update cannot make two copies disagree. Theorem~\ref{th:bcnf} reaches this form by
+repeated splitting.
 
 \emph{Algorithms.} Whether $X\to Y$ holds in a finite table is decidable. The definition gives a
 quadratic test, comparing every pair of rows, which Lean runs and proves
 correct:\footnote{\BA{108}{check}, \BA{111}{check\_iff}.} on the rows $(355,7850)$, $(355,7850)$, $(235,7850)$ it
 answers true, and on $(355,7850)$, $(355,7800)$ false. In practice one groups the rows by $X$, with
 a sort or a hash map, and looks for a group with two values of $Y$; that takes $O(n\log n)$ or
-expected $O(n)$ time and is what the script of Section~\ref{sec:tool} does. The offending groups
+expected $O(n)$ time and is what the script of Section~\ref{sec:tool} does. Lean also proves that
+sorting the rows and comparing neighbours only gives the same answer as comparing every
+pair;\footnote{\FC{79}{checkFast\_eq\_check}.} the running times are not formalised. The offending groups
 are exactly the rows a user has to correct.
 
 \subsection{What the theorems give an engineer}
@@ -765,7 +826,7 @@ material in any file states a strength: 24 of the 25 files fail that check, the 
 material at all, so the analysis side always adds the grade. Third, the functional dependency
 itself fails once, in a sample house where the name \texttt{30mm\_Square} denotes a rectangle on
 13 bars and an arbitrary outline on 5; normalising that file into a profile table would have to
-choose between them. The 20 pairs of bills, from \texttt{alpine} to \texttt{traefik} and from 1 to
+choose between them; its defect is~5 bars out of~18.\footnote{\AP{119}{defect\_thirteen\_five}.} The 20 pairs of bills, from \texttt{alpine} to \texttt{traefik} and from 1 to
 349 components, all behave as the \texttt{nginx} pair of Section~\ref{sec:data}: both functional
 dependencies hold, the dependency edges agree, and the image itself is the one package URL listed
 only in SPDX.
@@ -902,6 +963,12 @@ relationships}, in: Information Processing~74 (Proc.\ IFIP Congress), North-Holl
 580--583.
 \bibitem{fagin1977} R.~Fagin, \emph{Multivalued dependencies and a new normal form for relational
 databases}, ACM Transactions on Database Systems 2 (1977), 262--278, \doi{10.1145/320557.320571}.
+\bibitem{beeri1979} C.~Beeri, P.~A.~Bernstein, \emph{Computational problems related to the design
+of normal form relational schemas}, ACM Transactions on Database Systems 4(1) (1979) 30--59,
+\doi{10.1145/320064.320066}.
+\bibitem{kivinen1995} J.~Kivinen, H.~Mannila, \emph{Approximate inference of functional
+dependencies from relations}, Theoretical Computer Science 149(1) (1995) 129--149,
+\doi{10.1016/0304-3975(95)00028-U}.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface
 specification v1.1 (version 3.11, 10~May 2011),
 \url{https://www.colan.org/specifications/thermodynamics-and-physical-properties-interface-specification-v1-1/}.
