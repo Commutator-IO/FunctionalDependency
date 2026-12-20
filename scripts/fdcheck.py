@@ -30,12 +30,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ifc_to_lean  # noqa: E402
 import sbom_to_lean  # noqa: E402
 
-REPO = "https://github.com/Commutator-IO/PaviotBridgesProofs"
-PIN = "26198e2609c831f62514b6673f90ceb5ce268675"
+REPO = "https://github.com/Commutator-IO/FunctionalDependency"
+PIN = "6481dda2ed89a0505b824f6793a40d7bfbaed3cd"
 
 # Theorem name -> (file, line) at PIN; `tests/test_fdcheck.py` checks each line against git.
 THEOREMS = {
-    "exists_normalization_iff": ("PaviotBridges/Paviot2026/PartMaterial.lean", 915),
+    "exists_normalization_iff": ("FunctionalDependency/Basic.lean", 66),
     "BimModel.exists_tables_iff": ("FunctionalDependency/Eurocode/Basic.lean", 122),
     "RealIfc.body_profile_eq": ("FunctionalDependency/Eurocode/RealIfc.lean", 154),
     "RealIfc.incomplete_profiles": ("FunctionalDependency/Eurocode/RealIfc.lean", 190),
