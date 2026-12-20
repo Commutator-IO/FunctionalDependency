@@ -1,0 +1,819 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{xcolor}
+\usepackage[para]{footmisc}
+\usepackage{ragged2e}
+\renewcommand{\footnotelayout}{\RaggedRight}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{tikz-cd}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black}
+
+% Kept from the text this article grew out of: the applications were marked as the author's own.
+\newcommand{\hua}[1]{#1}
+% The colour of the figures.
+\definecolor{penHua}{RGB}{31,84,160}
+% Long Lean names may break after an underscore or a dot.
+\newcommand{\brkus}{\textunderscore\allowbreak}
+% Lean sources, cited at a fixed commit of FunctionalDependency.
+\newcommand{\leancommit}{856251a029dbfbb628bf3b4286fd19a1331f03ca}
+\newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
+\newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
+\newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
+\newcommand{\SB}[2]{\LL{SBOM/Basic}{#1}{#2}}
+\newcommand{\RQ}[2]{\LL{SBOM/Requests}{#1}{#2}}
+\newcommand{\VX}[2]{\LL{SBOM/Vex}{#1}{#2}}
+\newcommand{\VB}[2]{\LL{SBOM/VexBridge}{#1}{#2}}
+\newcommand{\RD}[2]{\LL{SBOM/RealDocs}{#1}{#2}}
+\newcommand{\TP}[2]{\LL{SBOM/ToolPair}{#1}{#2}}
+\newcommand{\NR}[2]{\LL{SBOM/Nginx2Root}{#1}{#2}}
+\newcommand{\EB}[2]{\LL{Eurocode/Basic}{#1}{#2}}
+\newcommand{\ES}[2]{\LL{Eurocode/Steel}{#1}{#2}}
+\newcommand{\EP}[2]{\LL{Eurocode/PortalFrame}{#1}{#2}}
+\newcommand{\RI}[2]{\LL{Eurocode/RealIfc}{#1}{#2}}
+\newcommand{\AK}[2]{\LL{Process/Alkylation}{#1}{#2}}
+\newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
+
+\title{When can a table be split without loss?\\Functional dependencies in Lean, with three
+applications}
+\author{Michel Hua}
+\date{December 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+Engineers keep the same data in different shapes: a building model writes the yield strength
+on every beam, an analysis program keeps it once in a table of steel grades; one bill of
+materials repeats the name of a package on every line, another keeps a table of components. A
+translation between the two shapes is usually validated by tests on a few files. We state the
+condition under which it loses nothing, a functional dependency, and prove in the Lean~4 proof
+assistant, with the Mathlib library, that it is necessary and sufficient for every table, together
+with Heath's theorem on lossless decomposition. We then read the same condition in three
+settings: the building information model and the structural analysis model of a steel portal
+frame, where the Eurocode cross-section checks give the same verdict on both sides; the bill of
+materials of a refinery stream, where the molecular formula carries the material balance but not
+the difference between two isomers; and the SPDX and CycloneDX formats of software bills of
+materials, with their vulnerability statements. The checks derived from the theorems run on real
+files with a short script, here on 50 public IFC files and the bills of 20 container images. All
+statements are proved in a public repository.
+\end{abstract}
+
+\noindent\textbf{Keywords:} functional dependency; normalisation; building information
+modelling; software bill of materials; formal verification; Lean
+
+\section{Introduction}
+\label{sec:intro}
+
+A steel beam in a building model carries its profile, IPE~300, its steel grade, S355, and next to
+them the numbers an engineer needs: the cross-section area of the profile, the yield strength of
+the grade. A structural analysis program stores the same beam differently. The bar points to a
+row of a section table, where the area of IPE~300 is written once, and to a row of a material
+table, where the yield strength of S355 is written once. Exporting the building model to the
+analysis program means building those two tables from the beams.
+
+That works only if the beams agree with one another. If one S355 beam says 355~MPa and another
+345~MPa, there is no material table to build: the row for S355 would need two values. A converter
+then has to pick one, or round, and the analysis runs on numbers that are not those of the model.
+The condition that rules this out is simple to say: \emph{two beams with the same grade have the
+same yield strength}. This is a functional dependency, written
+$\textit{grade}\to\textit{yield strength}$.
+
+Functional dependencies come from the theory of relational databases, where they decide how a
+table may be split into smaller ones~\cite{codd1970,heath1971}. This article does three things.
+
+\begin{itemize}
+\item It explains functional dependencies from the start, with tables as the only prerequisite,
+  and proves the two facts that matter in practice (Section~\ref{sec:fd}): a column can be moved
+  to a separate table keyed by another column exactly when the second determines the first; and,
+  by Heath's theorem, when one attribute determines another the table is the join of the two
+  smaller tables, so splitting it loses nothing.
+\item It reads these facts in three engineering settings, structural steel
+  (Section~\ref{sec:eurocode}), a refinery stream (Section~\ref{sec:process}) and software bills
+  of materials (Section~\ref{sec:data}), where each assumption of a conversion becomes a statement
+  that can be checked or refuted.
+\item It turns the theorems into a check that runs on real files (Section~\ref{sec:tool}).
+\end{itemize}
+
+Every statement is proved in Lean~4~\cite{lean4} with Mathlib~\cite{mathlib}, which is its only
+dependency; a footnote or a name in typewriter font links to the proof at a fixed commit of the
+repository. A proof checked by Lean holds for every input that meets its hypotheses, not only for
+the files that were tried. Nothing in the proofs is deep: the point is to state the condition
+exactly, and every assumption of the encoding with it.
+
+\section{Functional dependencies}
+\label{sec:fd}
+
+\subsection{Tables and dependencies}
+
+Think of a table as a set of rows, each row having a value in each column. In Lean a column is a
+function from rows to values: \texttt{grade}~$r$ is the grade of row~$r$.
+
+\begin{definition}[\BA{50}{Holds}]
+Let $X$ and $Y$ be two columns of a table with rows $R$. The \emph{functional dependency}
+$X\to Y$ holds when any two rows with the same value of $X$ have the same value of $Y$:
+\[\forall r,s\in R,\qquad X(r)=X(s)\ \Longrightarrow\ Y(r)=Y(s).\]
+\end{definition}
+
+Equivalently, $Y$ is a function of $X$: there is a map $f$ with $Y(r)=f(X(r))$ for every row
+(\BA{57}{holds\_iff\_exists\_comp}; Mathlib calls this \texttt{Function.FactorsThrough}).
+A column with no repeated value, such as an identifier, determines every other column
+(\BA{63}{holds\_of\_injective}). $X$ and $Y$ may be several columns at once: the pair
+(profile, grade) is one column whose values are pairs.
+
+\begin{example}\label{ex:parts}
+In the table
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+part & material & density (kg/m$^3$) & mass (kg)\\
+\midrule
+bolt M12 & S355 & 7850 & 0.11\\
+plate 10 & S355 & 7850 & 39.3\\
+bracket & AlMg3 & 2660 & 0.82\\
+\bottomrule
+\end{tabular}
+\end{center}
+material~$\to$~density holds: both S355 rows say 7850. Change the second 7850 into 7800 and it
+fails. Material~$\to$~mass fails: two parts of the same material weigh differently, and nobody
+expects otherwise.
+\end{example}
+
+\subsection{Moving a column to its own table}
+
+Normalising Example~\ref{ex:parts} means writing the density once per material: a table
+$\textit{materials}(\textit{name},\textit{density})$ and, in the parts table, a reference to a
+row of it. Three requirements make this a faithful copy: the names in the material table are
+distinct, so that a name finds one row; every material row is used by some part, so that the table
+invents nothing; and following a part's reference gives back its material name and its density.
+
+\begin{theorem}[\BA{68}{exists\_normalization\_iff}]\label{th:norm}
+Let $X$ and $Y$ be columns of a table with rows $R$. There are a set $M$ (the rows of the new
+table), a reference $\kappa\colon R\to M$ from each row to a row of $M$, and two columns
+$d\colon M\to\operatorname{values}(X)$ and $v\colon M\to\operatorname{values}(Y)$ such that
+\begin{itemize}
+\item $d$ is injective (distinct names) and $\kappa$ is surjective (every row of $M$ is used),
+\item $d(\kappa(r))=X(r)$ and $v(\kappa(r))=Y(r)$ for every row $r$,
+\end{itemize}
+if and only if the functional dependency $X\to Y$ holds.
+\end{theorem}
+
+\begin{proof}
+If such a table exists and $X(r)=X(s)$, then $d(\kappa(r))=d(\kappa(s))$, so $\kappa(r)=\kappa(s)$
+because $d$ is injective, and $Y(r)=v(\kappa(r))=v(\kappa(s))=Y(s)$. Conversely, if $X\to Y$
+holds, take for $M$ the set of values of $X$ that occur, for $\kappa(r)$ the value $X(r)$, for
+$d$ the inclusion, and for $v(x)$ the value of $Y$ on any row whose $X$ is $x$; the dependency
+says that the choice of the row does not matter.
+\end{proof}
+
+The proof shows where each requirement is used. Without distinct names, two rows of $M$ may carry
+the same name and different densities, and the dependency fails in the joined table. Without every
+row used, a material that no part uses has nowhere to go in the flat table, and is lost when the
+tables are joined back. The new table is moreover unique: any two choices of $M$ are in bijection,
+compatibly with the names (\BA{92}{exists\_equiv\_range}).
+
+\subsection{Splitting a table in two: Heath's theorem}
+
+Databases phrase the same question with joins. Take a table $T$ with three columns $A$, $B$, $C$,
+seen as a set of triples. Its projection on $A,B$ is the set of pairs $(a,b)$ that occur in some
+row, and likewise on $A,C$. The \emph{join} of the two projections is the set of triples $(a,b,c)$
+such that $(a,b)$ occurs in the first and $(a,c)$ in the second. Every row of $T$ is in the join
+(\BA{143}{subset\_join\_proj}); the question is whether the join adds rows that were not there.
+
+\begin{theorem}[Heath~\cite{heath1971}; \BA{148}{join\_proj\_eq\_of\_fd}]\label{th:heath}
+If $A\to B$ holds in $T$, then $T$ is the join of its projections on $A,B$ and on $A,C$.
+\end{theorem}
+
+\begin{proof}
+Let $(a,b,c)$ be in the join: some row $(a,b,c')$ gives the pair $(a,b)$ and some row $(a,b',c)$
+gives the pair $(a,c)$. Both rows have $A=a$, so $b=b'$ by the dependency, and $(a,b,c)=(a,b',c)$
+is a row of $T$.
+\end{proof}
+
+Without the dependency the join can add rows: from $\{(0,0,0),(0,1,1)\}$ it produces $(0,0,1)$,
+which was not there (\BA{156}{exists\_join\_proj\_ne}). The dependency is sufficient but not
+necessary: the full table on $\{\ast\}\times\{0,1\}\times\{0,1\}$ is the join of its projections,
+although $A$ does not determine $B$ (\BA{166}{join\_proj\_univ}, \BA{173}{not\_fd\_univ}). The exact
+condition is a multivalued dependency, introduced by Fagin~\cite{fagin1977}; it is not used
+below, because in each application the dependency itself is what the data must satisfy.
+
+\subsection{The same question in three languages}
+
+Nothing above uses more than sets and functions, so the question can be put in whichever language
+the reader already speaks.
+
+\emph{Sets.} A column $Y$ is a function of a column $X$ exactly when $Y$ is constant on each fibre
+$X^{-1}(x)$; it then factors through the image of $X$, and the separate table of
+Theorem~\ref{th:norm} is that image. This is the universal property of the quotient of $R$ by the
+equivalence relation ``same value of $X$''.
+
+\emph{Relational databases.} Theorem~\ref{th:heath} is the reason behind the normal forms of
+database design~\cite{codd1970}: in Boyce--Codd normal form every functional dependency that is
+not trivial has a key on its left (third normal form relaxes this slightly), so that each fact is
+stored once and an update cannot make two copies disagree. Splitting a table along a dependency is the step that
+reaches these forms.
+
+\emph{Algorithms.} Whether $X\to Y$ holds in a finite table is decidable. The definition gives a
+quadratic test, comparing every pair of rows, which Lean runs and proves correct
+(\BA{108}{check}, \BA{111}{check\_iff}): on the rows $(355,7850)$, $(355,7850)$, $(235,7850)$ it
+answers true, and on $(355,7850)$, $(355,7800)$ false. In practice one groups the rows by $X$, with
+a sort or a hash map, and looks for a group with two values of $Y$; that takes $O(n\log n)$ or
+expected $O(n)$ time and is what the script of Section~\ref{sec:tool} does. The offending groups
+are exactly the rows a user has to correct.
+
+\subsection{What the theorems give an engineer}
+
+Theorem~\ref{th:norm} turns a conversion into a check. Before building a section table from
+beams, check profile~$\to$~area; before building a component table from a bill of materials, check
+that the package URL determines name and version. If the check passes, the tables exist and are
+unique, and joining them back gives the original data. If it fails, no converter can be correct:
+the offending rows show what has to be fixed in the source. The three sections that follow read
+the theorems in three settings, each with its own encoding and its own assumptions.
+
+\section{A steel portal frame: BIM and structural analysis}
+\label{sec:eurocode}
+
+\hua{The pair of schemas of Section~\ref{sec:fd} reappears in building design. A building
+information model, exchanged as IFC~\cite{ifc}, holds physical members, each carrying a profile
+name, a steel grade name, a flag saying whether it is structural, and the section and material
+properties written on the member. A structural analysis program holds bars pointing to a section
+table and a material table. The grade is a key, with yield
+strength $f_y$ and elastic modulus $E$ as attributes, and the profile is a second key,
+with the cross-section area $A$ as attribute (Figure~\ref{fig:bim}).}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw,rounded corners,align=left,inner sep=5pt},
+  tab/.style={draw,align=left,inner sep=4pt,fill=black!3}]
+\node[box] (bim) at (0,0) {\textbf{BIM view} (IFC)\\[2pt]
+  \begin{tabular}{@{}lllll@{}}
+  member & profile & grade & $A$ & struct.\\\hline
+  left column & IPE 300 & S355 & 5381 & yes\\
+  right column & IPE 300 & S355 & 5381 & yes\\
+  beam & IPE 300 & S355 & 5381 & yes\\
+  cladding & panel & -- & -- & \textbf{no}
+  \end{tabular}};
+\node[box] (bars) at (-3,-3.0) {\textbf{analytical view}\\bars: left column,\\right column, beam};
+\node[tab,anchor=west] (sec) at (0.6,-2.4) {\textbf{sections}\quad IPE 300: $A=5381$ mm$^2$};
+\node[tab,anchor=west] (mat) at (0.6,-3.6) {\textbf{materials}\quad S355: $f_y=355$, $E=210000$ N/mm$^2$};
+\draw[->] (bars.east) -- (sec.west);
+\draw[->] (bars.east) -- (mat.west);
+\draw[->,thick,penHua] (bars.north) -- node[right]{flatten} (bars.north |- bim.south);
+\end{tikzpicture}
+\caption{The two views of the portal frame. Flattening writes the table values on each bar; the
+two functional dependencies (grade $\to f_y,E$; profile $\to A$) restore the tables from the
+members. The cladding panel has no bar.}
+\label{fig:bim}
+\end{figure}
+
+\hua{Flattening an analytical model gives a BIM model satisfying both dependencies.\footnote{\EB{111}{AnalyticalModel.gradeFD\_flatten}, \EB{116}{AnalyticalModel.profileFD\_flatten}.}
+Conversely the member properties come from a section table and a material table, keyed
+injectively by name with every entry used, exactly when the grade name determines $f_y$ and $E$
+and the profile name determines $A$:\footnote{\EB{122}{BimModel.exists\_tables\_iff}.} the restoring
+axiom of Section~5.2.4, applied twice. Members flagged non-structural, a partition wall or a
+fa\c{c}ade panel, have no analytical counterpart, so the structural members do not cover the BIM
+model.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} This is the obstruction, and it is a
+surjectivity failure as in Section~\ref{sec:fd}.}
+
+\hua{On the analytical side the verification format of the Eurocodes is a statement about the
+attributes: the design value of an action effect does not exceed the design resistance,
+$E_d\le R_d$.\footnote{EN~1990, \S6.4~\cite{en1990}; \ES{44}{UlsHolds}.} For a steel member in tension the
+design plastic resistance of the gross section is $N_{t,Rd}=Af_y/\gamma_{M0}$,\footnote{EN~1993-1-1,
+\S6.2.3~\cite{en1993}; \ES{55}{TensionCheck}.} and for compression of a cross-section of class 1
+to 3 the expression is the same.\footnote{\S6.2.4; \ES{52}{compressionResistance}.} The partial factor
+$\gamma_{M0}$ is a parameter, since national annexes may set it. The check survives flattening: the check of a bar and the check of the same member in the flattened model are the same
+statement,\footnote{\ES{93}{bimTensionCheck\_flatten}.} and under the two dependencies the check of a
+member depends only on its profile and grade names.\footnote{\ES{99}{BimModel.bimTensionCheck\_congr}.}}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,>=stealth]
+\def\W{6}\def\H{4}
+\fill[black!6] (\W,0.3) rectangle (\W+0.35,\H-0.3);
+\draw[black!45,dashed] (\W,0.3) rectangle (\W+0.35,\H-0.3);
+\node[black!55,align=left,anchor=west] at (\W+0.45,1.0) {cladding\\(non-structural)};
+\draw[line width=2.2pt] (0,0) -- (0,\H) -- (\W,\H) -- (\W,0);
+\foreach \x in {0,\W} {
+  \draw (\x-0.35,-0.3) -- (\x,0) -- (\x+0.35,-0.3) -- cycle;
+  \draw (\x-0.5,-0.3) -- (\x+0.5,-0.3);
+  \foreach \t in {-0.45,-0.25,...,0.45} \draw (\x+\t,-0.3) -- (\x+\t-0.12,-0.45);
+}
+\draw[->,very thick,red!70!black] (0,\H+1.2) -- (0,\H+0.08)
+  node[pos=0,above]{$N_{Ed}=1200$ kN};
+\draw[<-,thick,blue!60!black] (-0.9,\H) -- (-0.1,\H);
+\draw[<-,thick,blue!60!black] (\W+0.9,\H) -- (\W+0.1,\H)
+  node[pos=0,right]{$1500$ kN};
+\node[left] at (0,\H/2) {left column};
+\node[left] at (\W-0.05,\H/2) {right column};
+\node[below] at (\W/2,\H) {beam};
+\draw[<->] (0,-0.9) -- node[below]{span} (\W,-0.9);
+\begin{scope}[shift={(\W+4.4,\H/2+0.4)},scale=0.55]
+  \fill[black!70] (-1,1.5) rectangle (1,1.25);
+  \fill[black!70] (-1,-1.5) rectangle (1,-1.25);
+  \fill[black!70] (-0.08,-1.25) rectangle (0.08,1.25);
+  \node[align=center,font=\footnotesize] at (0,-2.6) {IPE 300, S355\\$A=5381$ mm$^2$};
+\end{scope}
+\end{tikzpicture}
+\caption{The portal frame of \texttt{PortalFrame.lean}: two columns and a beam in IPE~300, S355,
+and a cladding panel. The loads are illustrative design values for cross-section checks, not the
+result of an analysis of the frame.}
+\label{fig:portal}
+\end{figure}
+
+\hua{The portal frame of Figure~\ref{fig:portal} puts the two views side by side with nominal data
+cited by name: the area of an IPE~300 from public section catalogues, $f_y=355$~N/mm$^2$ for
+S355 up to 40~mm (EN~10025-2~\cite{en10025}) and $E=210000$~N/mm$^2$ (EN~1993-1-1, \S3.2.6). In
+the BIM view the cladding is a member like the others, flagged non-structural;\footnote{\EP{79}{portalBim}.} in the analytical view only the three bars exist.\footnote{\EP{92}{portalAnalytical}.} The dependencies hold, so the BIM properties come from tables;\footnote{\EP{121}{portalBim\_exists\_tables}.} the structural members are the bars, with the same
+properties;\footnote{\EP{136}{portalAnalytical\_flatten\_eq}.} the cladding is the obstruction.\footnote{\EP{157}{portalBim\_not\_surjective\_structural}.}}
+
+\hua{With $\gamma_{M0}=1.0$ the cross-section resists
+$N_{c,Rd}=Af_y=5381\times355\ \mathrm{N}\approx1910$~kN. A column therefore passes the
+compression check under 1200~kN\footnote{\EP{170}{column\_compression\_passes}.} and fails it under
+2000~kN;\footnote{\EP{178}{column\_compression\_fails}.} the beam passes a tension check under 1500~kN.\footnote{\EP{194}{beam\_tension\_passes}.} Each check carries over to the BIM member.\footnote{\EP{186}{column\_compression\_passes\_bim}, \EP{200}{beam\_tension\_passes\_bim}.}} These are
+cross-section checks only. A real column of this frame would be governed by flexural buckling
+(EN~1993-1-1, \S6.3), and the beam of a portal frame by bending; neither is modelled, and the loads
+are not derived from the frame's geometry. The example shows how a check moves from one view to
+the other, not that the frame is safe.
+
+\enlargethispage{6pt}\hua{\emph{Relation to practice.} In current tools the condition usually holds by construction.
+IFC attaches materials and profiles to members through relationships to shared definitions, and
+analysis programs reference a library of grades and sections instead of copying $f_y$ or $A$ onto
+each bar, so two members of the same grade cannot disagree. Rule-based model checking, studied
+since Eastman et al.~\cite{eastman2009} and classified by Solihin and Eastman~\cite{solihin2015},
+can test such consistency rules on a given model; it has been applied to structural design codes in
+a BIM environment~\cite{goh2024}, and the concepts of EN~1990 and EN~1991 have been encoded as an
+ontology for design checking~\cite{jedrzejewska2026}. The proof of this section is of a different
+kind: it shows, for every model, that when the rule passes the Eurocode check gives the same
+verdict on the BIM model and on the analysis model. It matters where attributes are copied onto
+members, as in a model exported and then edited by hand, or exchanged between tools that do not
+share a library.}
+
+\paragraph{A real IFC file.} \hua{The same check runs on an actual export. We took the example
+model that Dlubal Software publishes, under the MIT licence, with the client library of its
+structural analysis program RFEM~6~\cite{dlubal}: an IFC4 file with 39 bars and one surface. A
+short script (\texttt{scripts/ifc\_to\_lean.py}) writes its materials, profiles and bars as Lean
+data, pinned by the file's SHA-256, and every statement below is checked by the Lean kernel on
+that data. Each profile name determines the cross-section area, and each material name the Young
+modulus, so the section and material tables of the analysis model exist.\footnote{\RI{159}{profileFD\_data},
+\RI{165}{gradeFD\_data}, \RI{262}{bim\_exists\_tables}.} The file has 18 bars in steel S235 and
+24 bars described as columns.\footnote{\RI{126}{count\_steel}, \RI{120}{count\_columns}.} It
+also has gaps that a design check would meet. No material carries a yield strength, so $f_y$ has
+to be read from the grade name, as in the portal frame.\footnote{\RI{218}{no\_yield\_strength}.}
+And one profile, the channel \texttt{UU 150/75/125/8/6/12/0/0}, has its flange width and flange
+thickness written as \texttt{nan}, not a number; the aluminium beam, bar~39, uses
+it.\footnote{\RI{190}{incomplete\_profiles}, \RI{198}{bars\_with\_incomplete\_profile}.} An
+analysis program reading this file has no section for that bar. The file is a demonstration
+model, not a building, and the script that reads it is outside the proof.}
+
+\hua{Two historical failures show the kind of error at stake, a check run on data that no longer
+describe the structure. In the Quebec Bridge, which collapsed during erection in 1907, the
+suspended span of the specifications was lengthened from 1,600 to 1,800~feet; the Royal
+Commission found that the dead load had been assumed too low for the calculations and the
+assumption never revised, an error large enough to condemn the bridge even with sound lower
+chords~\cite{quebec1908}. In the Hyatt Regency walkways in Kansas City, 1981, the hanger rods were
+changed during construction from continuous to interrupted rods, which essentially doubled the
+load on the fourth-floor box beam--hanger rod connections; 111 people were killed in the
+collapse and two of the injured died later~\cite{nbs1982}. Neither case is a disagreement between
+two digital models, and a proof such as ours would not have caught the design error itself. What
+it guarantees is narrower: once a value is attached to a member in one view, the check reads the
+same value in the other.}
+
+\section{A refinery stream}
+\label{sec:process}
+
+\hua{In process engineering a stream is a bill of materials whose lines are components with
+their fractions. Alkylation units of oil refineries combine isobutane with butenes into a
+branched octane for gasoline; with 1-butene and isooctane the reaction is
+\[
+  \mathrm{i\text{-}C_4H_{10}} + \mathrm{C_4H_8} \longrightarrow \mathrm{C_8H_{18}},
+\]
+and the feed also carries n-butane, which does not react. In the process of Prescott and
+Lewis~\cite{texaco1980} the reactor effluent goes to a deisobutanizer whose overhead isobutane
+returns to the reactor, then to a debutanizer whose overhead n-butane leaves the unit and whose
+bottoms are the alkylate (Figure~\ref{fig:unit}).}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=stealth,
+  u/.style={draw=penHua,rounded corners,inner sep=4pt,fill=white,align=center,minimum height=1cm},
+  s/.style={->,penHua,thick}]
+\node[align=center] (feed) at (0,0) {feed\\i-C$_4$H$_{10}$, n-C$_4$H$_{10}$, C$_4$H$_8$};
+\node[u] (r) at (3.6,0) {reactor\\(acid)};
+\node[u] (dib) at (6.9,0) {deiso-\\butanizer};
+\node[u] (db) at (10.2,0) {debutanizer};
+\node (nb) at (10.2,1.6) {n-C$_4$H$_{10}$ out};
+\node (alk) at (12.9,0) {alkylate};
+\draw[s] (feed) -- (r);
+\draw[s] (r) -- (dib);
+\draw[s] (dib) -- node[above] {bottoms} (db);
+\draw[s] (db) -- (nb);
+\draw[s] (db) -- (alk);
+\draw[s] (dib.north) -- ++(0,0.8) -| node[pos=0.25,above] {i-C$_4$H$_{10}$ recycle} (r.north);
+\end{tikzpicture}
+\caption{The stages of an alkylation unit, after~\cite{texaco1980}. Only the reactor changes the
+composition; the deisobutanizer separates the two butanes, which share the formula
+$\mathrm{C_4H_{10}}$.}
+\label{fig:unit}
+\end{figure}
+
+\hua{\emph{Balances.} The reaction balances carbon and hydrogen,\footnote{\AK{95}{alkylation\_balanced}.}
+and an element balance gives the mass balance for any atomic masses, by exchanging the sums of
+$\sum_s \nu_s \sum_e n_{s,e}\, m_e$.\footnote{\AK{100}{mass\_balanced\_of\_balanced}, \AK{123}{alkylation\_mass\_balanced}.}
+Only the reactor changes the composition, so the balance of the unit is the sum of those of its
+stages and the recycle cancels.\footnote{\AK{242}{flowsheet\_balanced}, \AK{268}{alkylation\_unit\_balanced}.}}
+
+\hua{\emph{Keys.} The criterion is again the functional dependency, with the formula as the
+key. The molar mass depends on the formula alone, so it has a table keyed by
+formula;\footnote{\AK{136}{exists\_formulaTable\_molarMass}.} but isobutane and n-butane are both
+$\mathrm{C_4H_{10}}$,\footnote{\AK{132}{formula\_not\_injective}.} so no attribute that tells them
+apart has one: neither the tertiary carbon where the reaction takes place nor the stream the
+deisobutanizer sends them to\footnote{\AK{145}{not\_exists\_formulaTable\_tertiary}, \AK{277}{not\_exists\_formulaTable\_of\_ne}.}
+(Figure~\ref{fig:alkylation}). A bill merged by formula keeps the balance and cannot feed the
+unit. Simulators avoid this by construction: in CAPE-OPEN a compound has an identifier of its
+own, of which formula and CAS number are properties~\cite[\S7.5.2]{capeopen}. The loss returns
+where species are lumped, as petroleum fractions are into pseudo-components defined mainly by a
+boiling point~\cite[p.~453]{plazas2012}.}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=stealth,
+  t/.style={draw=penHua,rounded corners,inner sep=3pt,fill=white,text=black}]
+\node[t] (bom) at (-0.6,0) {\begin{tabular}{@{}lll@{}}
+\multicolumn{3}{@{}l}{\textbf{feed}}\\
+component & formula & role\\\hline
+isobutane & C$_4$H$_{10}$ & reactant\\
+n-butane & C$_4$H$_{10}$ & inert\\
+1-butene & C$_4$H$_8$ & reactant
+\end{tabular}};
+\node[t] (byc) at (7.6,1.3) {\begin{tabular}{@{}llll@{}}
+\multicolumn{4}{@{}l}{\textbf{keyed by component}}\\
+component & formula & $M$ & tertiary C\\\hline
+isobutane & C$_4$H$_{10}$ & 58.12 & yes\\
+n-butane & C$_4$H$_{10}$ & 58.12 & no\\
+1-butene & C$_4$H$_8$ & 56.11 & no
+\end{tabular}};
+\node[t] (byf) at (7.6,-1.5) {\begin{tabular}{@{}lll@{}}
+\multicolumn{3}{@{}l}{\textbf{keyed by formula}}\\
+formula & $M$ & tertiary C\\\hline
+C$_4$H$_{10}$ & 58.12 & \textcolor{red}{yes \emph{and} no}\\
+C$_4$H$_8$ & 56.11 & no
+\end{tabular}};
+\draw[->,penHua] ([yshift=4pt]bom.east) -- node[above,sloped,pos=0.45,text=black] {every attribute} (byc.west);
+\draw[->,penHua] ([yshift=-4pt]bom.east) -- node[below,sloped,pos=0.45,text=black] {$M$ only} (byf.west);
+\end{tikzpicture}
+\caption{The alkylation feed normalised in two ways. Keyed by component, every attribute has a
+table. Keyed by formula, the molar mass $M$ (g/mol) still does, since it depends on the formula
+alone; the tertiary carbon does not, because the two butanes share
+$\mathrm{C_4H_{10}}$ (\texttt{exists\_formulaTable\_molarMass},
+\texttt{not\_exists\_formulaTable\_tertiary}).}
+\label{fig:alkylation}
+\end{figure}
+
+\hua{\emph{Kinetics.} In the reactor the concentrations follow $c' = \nu\, r(c)$, with
+$r = k\,[\mathrm{i\text{-}C_4H_{10}}][\mathrm{C_4H_8}]$ by mass action. Lumping
+species into groups gives an exact model of the groups, the exactly lumpable systems of Wei and
+Kuo~\cite{weikuo1969}, exactly when two states with the same groups have the same group velocity:
+the functional dependency on a vector field.\footnote{\AK{196}{exists\_lumped\_iff}; for a linear
+lumping, solutions map to solutions, \AK{206}{hasDerivAt\_lumped}.} Lumping by formula fails it:
+a feed of isobutane and butene reacts, the same feed with n-butane instead does not, and both
+have the same groups.\footnote{\AK{223}{not\_exists\_lumped\_byFormula}.}}
+
+\hua{For a linear system $c' = Ac$ and a linear lumping $L$ onto the groups, this is the theorem of
+Wei and Kuo: an exact lumped system $\hat c' = B\hat c$ with $BL = LA$ exists if and only if the
+kernel of $L$ is stable by $A$, and $B$ is then unique.\footnote{\AK{297}{exists\_linear\_lumped\_iff}, \AK{316}{linear\_lumped\_unique}.}
+The proof takes a linear right inverse $g$ of $L$ and sets $B = LAg$; stability of the kernel is
+what makes $BL = LA$ hold on every state, and the surjectivity of $L$ makes $B$ unique. Stability of the kernel is the functional
+dependency of the groups' velocity on the groups, read linearly: it compares the velocities of
+two states whose difference has no group component.}
+
+\section{Software bills of materials}
+\label{sec:data}
+
+\hua{The EU Cyber Resilience Act requires a software bill of materials in a machine-readable
+format covering at least top-level dependencies (Annex~I, Part~II, point~1~\cite{cra2024}). Two
+formats are in use, SPDX~\cite{spdx} and CycloneDX~\cite{cyclonedx}, and they form another pair of
+views of the same object. Both are modelled in \texttt{Hua/SBOM/Basic.lean}: SPDX packages with
+name, version, supplier, package URL and dependencies,\footnote{\SB{45}{SpdxDoc}.} CycloneDX components with
+the same fields plus services.\footnote{\SB{60}{CdxDoc}.} Translating SPDX to CycloneDX and back is the
+identity;\footnote{\SB{87}{SpdxDoc.toCdx\_toSpdx}.} in the other direction a document that comes from SPDX
+lists no service,\footnote{\SB{94}{CdxDoc.isEmpty\_svc\_of\_eq\_toCdx}.} and dropping the services is not
+injective.\footnote{\SB{106}{CdxDoc.toSpdx\_not\_injective}.} This obstruction is an assumption of the encoding, not a consequence of either format.}
+
+\hua{The package URL is the key. Package attributes come from a component
+table keyed injectively by package URL exactly when the package URL determines name, version and
+supplier;\footnote{\SB{113}{SpdxDoc.PurlFD}, \SB{120}{SpdxDoc.exists\_componentTable\_iff}.} the proof
+instantiates Theorem~\ref{th:norm}. When some suppliers
+are unknown (\texttt{NOASSERTION}, read as \texttt{none}) the criterion becomes a merge condition.\footnote{\RQ{110}{exists\_mergedTable\_iff}.}} The mathematics is elementary; what it gives is a check one
+can run on real documents.
+
+\hua{We generated SPDX and CycloneDX documents with Syft for two public artefacts, then turned
+them into Lean data with a short script (\texttt{scripts/sbom\_to\_lean.py}); the comparisons
+below are proved on that data by the Lean kernel. For the Python package \texttt{requests}~2.34.2
+the environment holds six packages; both formats list the same package URLs\footnote{\RD{202}{Requests.purlSet\_eq}.} and the same four dependency edges,\footnote{\RD{207}{Requests.edgeSet\_eq}.} and the dependency holds.\footnote{\RQ{82}{requestsDoc\_purlFD}.} The
+nginx~1.27.3 image (arm64, pinned by digest) gives 400 dependency edges, identical in both formats.\footnote{\RD{306}{Nginx.edgeSet\_eq}, \RD{348}{Nginx.card\_edgeSet}.} SPDX lists 151 package URLs and
+CycloneDX 150:\footnote{\RD{340}{Nginx.card\_spdx\_purlSet}, \RD{344}{Nginx.card\_cdx\_purlSet}.} the
+extra one is the image itself, which CycloneDX keeps in its metadata without a package URL.\footnote{\RD{294}{Nginx.purlSet\_spdx\_eq}, \RD{299}{Nginx.imagePurl\_not\_mem}.} Of the other 150, 149
+are Debian packages and one comes from Maven. The only discrepancy we found is in coverage:
+\texttt{requests} makes its HTTPS connections through OpenSSL by way of Python's \texttt{ssl}
+module, and no package of that name appears in its bill.\footnote{\RQ{92}{requestsDoc\_not\_covers\_openssl}.}}
+What Lean checks is the documents as transcribed: the script that reads the JSON files, and the
+Syft run that produced them, are outside the proof.
+
+\paragraph{A second tool.} \hua{We ran Trivy~0.77.0 on the same image, pinned by the same digest,
+and turned its documents into Lean data in the same way. Trivy agrees with itself: its SPDX file
+lists the package URLs of its CycloneDX file and the image's own, both have the same 320
+dependency edges,\footnote{\TP{71}{NginxTrivy.purlSet\_spdx\_eq}, \TP{80}{NginxTrivy.edgeSet\_eq}.}
+and the dependency package URL $\to$ (name, version) holds in each.\footnote{\TP{90}{NginxTrivy.cdxDoc\_purlFD}.}
+Between the two tools the package URL is not a shared key. Only 32 of Trivy's 149 package URLs
+are, as strings, package URLs of Syft's document:\footnote{\TP{154}{ToolPair.card\_samePurl}.}
+Syft adds the source package as a qualifier, and for the 17 Debian packages whose version
+carries an epoch, Syft writes the epoch in the version and Trivy in a qualifier
+(\texttt{bsdutils@1:2.38.1-5+deb12u3} against \texttt{bsdutils@2.38.1-5+deb12u3?epoch=1},
+percent-encoded).\footnote{\TP{161}{ToolPair.syft\_bsdutils}, \TP{168}{ToolPair.trivy\_bsdutils}.}
+The name and version are a shared key: Trivy's 149 pairs are among Syft's 150, Syft adding the
+Maven \texttt{libintl},\footnote{\TP{142}{ToolPair.trivyNv\_mem\_syftNv}, \TP{145}{ToolPair.syftNv\_mem\_trivyNv\_or}.}
+and read on that key each of Trivy's 320 edges is one of Syft's, while 80 of Syft's 400 are
+not Trivy's.\footnote{\TP{178}{ToolPair.trivyNvEdges\_mem}, \TP{184}{ToolPair.card\_syftOnly}.}
+Syft's package metadata, which the Lean data do not hold, shows that these 80 are 74 Debian
+\texttt{Pre-Depends} and 6 dependencies through a virtual package (the four nginx modules on
+\texttt{nginx} through \texttt{nginx-r1.27.3}, \texttt{nginx} on \texttt{sysvinit-utils}
+through \texttt{lsb-base}, \texttt{base-files} on \texttt{mawk} through \texttt{awk}). Trivy
+also hangs its 41 top-level packages on an operating-system component without a package URL;
+these edges are left out and counted. A bill is a translation of the image's package database,
+and the two tools make different choices about the key and about which relations count as
+dependencies.}
+
+\paragraph{Component proofs and VEX.} \hua{A vulnerability exploitability exchange (VEX) statement
+says whether a known vulnerability affects a component. A machine-checked proof about a component
+can justify a \emph{not affected} statement only if it applies to the artefact listed. The 2026
+Lean proof about the TLS~1.3 client of OpenSSL~\cite{axiom2026} holds for a WebAssembly build in
+one configuration. Name and version then do not decide whether it applies, since a WebAssembly
+and a native build share both;\footnote{\VX{93}{not\_exists\_decider\_nameVersion}.} recording target and
+configuration does.\footnote{\VX{103}{exists\_decider\_full}.} The OpenSSL of the nginx image, a native
+Debian build, is outside the proof.\footnote{\RQ{102}{nginx\_openssl\_not\_wasm}.} A statement citing a sound
+proof that applies and covers the fault is true,\footnote{\VX{133}{VexStatement.not\_affected\_of\_admissible}.}
+and a functional-correctness proof does not justify a statement about a timing side channel.\footnote{\VX{146}{not\_admissible\_timing}.}}
+
+\paragraph{A real advisory.} \hua{In November 2026 a group of nginx flaws was disclosed as
+NGINX2Root~\cite{xint2026}. For the main one, CVE-2026-123007 (memory corruption in HTTP/2 flow
+control), the nginx advisories list releases 1.9.5 to 1.31.8 as vulnerable and 1.30.7 and 1.31.9
+onwards as fixed~\cite{nginxadv}; the disclosure adds that HTTP/2 must be enabled and that
+distribution packages may carry a backported fix. The release of our nginx image, 1.27.3, is in
+the range.\footnote{\NR{76}{vulnerable\_1\_27\_3}.} What the bill records still does not decide whether a
+deployment is exposed: not the version alone, since HTTP/2 may be off,\footnote{\NR{85}{not\_exists\_decider\_version}.} nor version and HTTP/2 together, since the fix may be
+backported;\footnote{\NR{93}{not\_exists\_decider\_version\_http2}.} the three together do.\footnote{\NR{102}{exists\_decider\_full}.} A \emph{not affected} statement can rest on the bill alone only
+for a release outside the range.\footnote{\NR{110}{not\_exposed\_of\_not\_vulnerable}.} The model encodes the
+advisory's precondition, not the code of nginx.}
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[font=\small,>=stealth,
+  st/.style={draw,rounded corners,minimum width=4.2cm,inner sep=3pt},
+  sp/.style={draw,rounded corners,minimum width=3.2cm,inner sep=3pt,fill=black!3}]
+\node[font=\bfseries] at (0,0.9) {CycloneDX 1.7 state};
+\node[font=\bfseries] at (8,0.9) {SPDX 3.0.1 status};
+\node[st] (r)  at (0,0)    {\texttt{resolved}};
+\node[st] (rp) at (0,-0.8) {\texttt{resolved\_with\_pedigree}};
+\node[st] (ex) at (0,-2.0) {\texttt{exploitable}};
+\node[st] (it) at (0,-3.0) {\texttt{in\_triage}};
+\node[st] (na) at (0,-4.2) {\texttt{not\_affected}};
+\node[st,dashed,text=black!50] (fp) at (0,-5.2) {\texttt{false\_positive}};
+\node[sp] (fx) at (8,-0.4) {fixed};
+\node[sp] (af) at (8,-2.0) {affected};
+\node[sp] (ui) at (8,-3.0) {under investigation};
+\node[sp] (nn) at (8,-4.2) {not affected};
+\draw[->] (r) -- (fx); \draw[->] (rp) -- (fx);
+\draw[->] (ex) -- node[above=1pt,font=\footnotesize]{if a recommendation is given} (af);
+\draw[->] (it) -- (ui);
+\draw[->] (na) -- node[above=1pt,font=\footnotesize]{if a justification or detail is given} (nn);
+\node[black!55,anchor=west,font=\footnotesize] at (2.3,-5.2) {no image};
+\end{tikzpicture}
+\caption{The translation of VEX states used in \texttt{VexBridge.lean}. Two states merge, one has
+no image, and two arrows carry a condition: together these make up the restoring condition.}
+\label{fig:vex}
+\end{figure}
+
+\hua{Both formats carry VEX statements, with different vocabularies: six analysis states and nine
+justifications in CycloneDX~1.7, four statuses and five justification types in the Security
+profile of SPDX~3.0.1, where a \emph{not affected} statement needs a justification or an impact
+statement and an \emph{affected} statement needs an action statement. With the translation of
+states of Figure~\ref{fig:vex}, a CycloneDX analysis translates to a valid SPDX statement exactly
+when its state is not \texttt{false\_positive}, a \texttt{not\_affected} state comes with a
+justification or a detail, and an \texttt{exploitable} state comes with a recommendation, whatever
+the translation of justifications.\footnote{\VB{127}{translate\_valid\_iff}.} The translation forgets the
+pedigree of a resolution,\footnote{\VB{133}{statusOf\_not\_injective}.} every translation of the nine
+justifications into the five identifies two of them,\footnote{\VB{158}{not\_injective\_justification}.} and
+in the other direction the four SPDX statuses come back without loss.\footnote{\VB{172}{statusOf\_fromSpdx}.}} The translation of states is a choice of this note; neither
+specification fixes one.
+
+\section{From theorems to a check}
+\label{sec:tool}
+
+\hua{An engineer does not write proofs; what the article gives
+them is a check, to run before any conversion. The script
+\href{\repo/blob/\leancommit/scripts/fdcheck.py}{\texttt{fdcheck}}
+of the repository runs it on real files, with Python's standard library alone. On an IFC model it
+checks that the profile name determines the section and the material name the material
+properties, that each bar is swept from its material profile, that the profiles in use have every
+dimension and that the materials state a strength; on an SPDX and a CycloneDX document of the
+same artefact, that the package URL determines name and version in each, and which package URLs
+and dependency edges only one of them lists; on any table, a functional dependency named by its
+columns. Each failure lists the offending rows and names the theorem that justifies the check,
+and the exit code can stop a pipeline. On Dlubal's model of Section~\ref{sec:eurocode} it reports
+the \texttt{UU} profile without two of its dimensions, used by bar~39, and the four materials
+without a strength; on the two bills of \texttt{requests} every check passes. On a CSV bill with a
+\texttt{formula} column, \texttt{-{}-balance} sums the atoms of each element weighted by the
+stoichiometric coefficients; on the alkylation feed of the repository the balance passes and the
+dependency \texttt{formula}~$\to$~\texttt{component} fails, as the theorems of
+Section~\ref{sec:process} say.}
+
+\hua{\emph{A corpus.} One model and one package say little about the files engineers exchange, so
+we ran the same checks on public files (Table~\ref{tab:corpus}). The script
+\href{\repo/blob/\leancommit/scripts/corpus.py}{\texttt{corpus.py}}
+fetches them again from the repositories, commits and image digests listed in
+\texttt{data/corpus}, and reruns every check; the files themselves are not redistributed. For the
+IFC models, a bar without a profile set takes the profile its geometry sweeps, through shared
+representations where the exporter uses them, and its directly associated material.}
+
+\begin{table}[tb]
+\centering\small
+\begin{tabular}{@{}lrrrp{6.2cm}@{}}
+\hline
+Source & files & with bars & bars & failed checks (files)\\
+\hline
+buildingSMART scenes & 35 & 10 & 118 & no profile (10), no strength (9)\\
+IFC4 examples & 8 & 8 & 41 & no strength (8)\\
+Other models & 7 & 7 & 486 & no profile (4), no strength (7), unnamed profile (2), profile FD (1), dimension (1)\\
+SBOM pairs (Syft) & 20 & & & image only in SPDX (20)\\
+\hline
+\end{tabular}
+\caption{The checks of \texttt{fdcheck} on public files: the certification scenes of
+buildingSMART, the examples of the IFC4 specification, seven other models (Dlubal's among them),
+and the SPDX and CycloneDX bills of 20 container images. ``No profile'': bars with no profile set
+and no swept body; ``no strength'': materials in use without a strength property.}
+\label{tab:corpus}
+\end{table}
+
+\hua{Three things stand out. First, bars carry a profile set in the specification examples and
+in four of the other models only; the certification scenes and the exports from Revit describe
+them by tessellated or boundary geometry, and in 14 of the 25 files with bars some bars give no
+profile to key a section table, so a translation to analysis must reconstruct sections before any check
+applies. Second, no
+material in any file states a strength: 24 of the 25 files fail that check, the other having no
+material at all, so the analysis side always adds the grade. Third, the functional dependency
+itself fails once, in a sample house where the name \texttt{30mm\_Square} denotes a rectangle on
+13 bars and an arbitrary outline on 5; normalising that file into a profile table would have to
+choose between them. The 20 pairs of bills, from \texttt{alpine} to \texttt{traefik} and from 1 to
+349 components, all behave as the \texttt{nginx} pair of Section~\ref{sec:data}: both functional
+dependencies hold, the dependency edges agree, and the image itself is the one package URL listed
+only in SPDX.}
+
+\hua{The division of labour is the point. The engineer runs the check; the proofs guarantee once and
+for all that it is the right one: when it passes, the converted model carries the same
+information and checks such as the Eurocode cross-section resistance give the same verdict on
+both sides; when it fails, no conversion can be correct. The script itself is outside the proofs,
+as the parsers are: the theorems say that the check is the right one, not that the script runs it
+correctly. Nor can they guarantee that the encoding matches the standard: the encodings of IFC,
+SPDX and CycloneDX used here cover a few attributes each, chosen by hand, and the loads of the
+portal frame are illustrative.}
+
+\section{Discussion and limitations}
+
+The applications are elementary as mathematics. All use Theorem~\ref{th:norm}, read on a new pair
+of views, together with arithmetic, finite case analysis, a derivative or linear algebra. The
+theorem itself is the universal property of a quotient: a map factors through another exactly
+when it is constant on its fibres. What the formalisation adds is that each assumption of an
+encoding is stated explicitly: services dropped by SPDX, cladding with no analytical bar, a
+translation of VEX states that neither standard fixes, isomers merged under one formula. Each
+such assumption can then be argued with, and checked again when a standard changes.
+
+\emph{Related work.} The question was raised for lifecycle bills of materials by Paviot,
+Fortineau and Lamouri~\cite{paviot2026}. Functorial data migration~\cite{spivak2012} and algebraic data
+integration~\cite{schultz2017} give a categorical account of schema translation in general. On
+the engineering side, rule checking of building models~\cite{eastman2009,solihin2015} and its
+recent automation~\cite{goh2024} test a model against a code; the check here concerns the
+conversion between two models, before any code applies.
+
+\emph{Cost.} Writing the proofs requires familiarity with Lean and Mathlib. The proofs of the
+applications are short, because they reuse one theorem.
+
+\emph{Future work.} The declaration of performance of construction products (Regulation (EU)
+No~305/2011, Annex~III~\cite{cpr2011}) plays the role for components that a component proof plays
+for software, and the portal frame calls for the member checks that are missing (buckling,
+bending, combined actions). Gibson~\cite{gibson2026} models multi-view consistency in systems
+engineering by a sheaf condition verified in Lean, and bond graphs have been formalised in HOL
+Light~\cite{qasim2022} and in lean-pool~\cite{leanpool}; both are natural places to ask the same
+transfer question. An energy balance for the refinery stream of Section~\ref{sec:process} would
+need enthalpies and chemical potentials, which are not formalised here.
+
+\section{Conclusion}
+
+The condition that makes two views of the same data interchangeable can be stated in a sentence
+and proved once for all data: a functional dependency. It governs the exchange between a building
+model and a structural analysis model, between a bill of materials keyed by component and one
+keyed by formula, and between two formats of software bills of materials. A proof assistant makes
+that condition, and every assumption of the encoding, explicit and checkable, and a short script
+runs the check on real files.
+
+\paragraph{Code availability.} The Lean sources, the \texttt{fdcheck} script and its tests are at
+\url{https://github.com/Commutator-IO/FunctionalDependency}, under the Apache~2.0 licence.
+
+\paragraph{Declaration of generative AI use.} During the preparation of this work the author used
+Claude (Anthropic) to write Lean code and to draft parts of the text. After using this tool, the
+author reviewed and edited the content as needed, checked every proof with the Lean kernel, and
+takes full responsibility for the content of the publication.
+
+\begin{thebibliography}{99}
+\bibitem{paviot2026} T.~Paviot, V.~Fortineau, S.~Lamouri, \emph{Toposes as Bridges for Verifying
+Semantic Interoperability Across Lifecycle Bill-of-Materials Views}, arXiv:2612.25357v1, 2026.
+\bibitem{codd1970} E.~F.~Codd, \emph{A relational model of data for large shared data banks},
+Communications of the ACM 13(6) (1970) 377--387, \doi{10.1145/362384.362685}.
+\bibitem{heath1971} I.~J.~Heath, \emph{Unacceptable file operations in a relational data base},
+Proceedings of the 1971 ACM SIGFIDET Workshop on Data Description, Access and Control, 1971,
+\doi{10.1145/1734714.1734717}.
+\bibitem{spivak2012} D.~I.~Spivak, \emph{Functorial data migration}, Information and Computation
+217 (2012) 31--51, \doi{10.1016/j.ic.2012.05.001}.
+\bibitem{schultz2017} P.~Schultz, R.~Wisnesky, \emph{Algebraic data integration}, Journal of
+Functional Programming 27 (2017), \doi{10.1017/S0956796817000168}.
+\bibitem{eastman2009} C.~Eastman, J.-M.~Lee, Y.-S.~Jeong, J.-K.~Lee, \emph{Automatic rule-based
+checking of building designs}, Automation in Construction 18(8) (2009) 1011--1033,
+\doi{10.1016/j.autcon.2009.07.002}.
+\bibitem{solihin2015} W.~Solihin, C.~Eastman, \emph{Classification of rules for automated BIM rule
+checking development}, Automation in Construction 53 (2015) 69--82,
+\doi{10.1016/j.autcon.2015.03.003}.
+\bibitem{goh2024} W.~Goh, J.~Jang, S.~I.~Park, B.-H.~Choi, H.~Lim, G.~Zi, \emph{Automated compliance
+checking system for structural design codes in a BIM environment}, KSCE Journal of Civil
+Engineering 28(10) (2024) 4175--4189, \doi{10.1007/s12205-024-1121-5}.
+\bibitem{jedrzejewska2026} A.~J\k{e}drzejewska, M.~L.~Leonardi, C.~Ramonell Cazador, J.~Granja,
+R.~Chac\'on, D.~V.~Oliveira, M.~Azenha, \emph{Eurocode Core Ontology: building the semantic framework
+for structural design assistants}, Advanced Engineering Informatics 70 (2026) 104218,
+\doi{10.1016/j.aei.2025.104218}.
+\bibitem{xint2026} Xint, \emph{NGINX2Root: new remote code execution vulnerabilities in nginx
+require urgent patching}, 18~November 2026,
+\url{https://xint.io/blog/nginx2root-remote-code-execution}.
+\bibitem{nginxadv} nginx, \emph{nginx security advisories}, entry ``Memory corruption in HTTP/2
+flow control'' (CVE-2026-123007, advisory K000163926),
+\url{https://nginx.org/en/security_advisories.html}, accessed 19~December 2026.
+\bibitem{texaco1980} G.~F.~Prescott, C.~T.~Lewis, Jr., \emph{Sulfuric acid catalyzed alkylation
+process}, US Patent 4,209,656 (Texaco Inc.), 24~June 1980,
+\url{https://patents.google.com/patent/US4209656A/en}.
+\bibitem{weikuo1969} J.~Wei, J.~C.~W.~Kuo, \emph{Lumping analysis in monomolecular reaction
+systems. Analysis of the exactly lumpable system}, Industrial \& Engineering Chemistry
+Fundamentals 8(1), 1969, 114--123, \url{https://doi.org/10.1021/i160029a019}.
+\bibitem{dlubal} Dlubal Software, \emph{Dlubal\_CSharp\_Client}, file
+\texttt{examples/ExampleFiles/Mymodel.ifc} at commit \texttt{63fc4e3}, MIT licence,
+\url{https://github.com/dlubal-software/Dlubal_CSharp_Client}.
+\bibitem{quebec1908} Royal Commission, Quebec Bridge Inquiry, \emph{Report}, Sessional Paper
+No.~154, Ottawa, 1908, conclusion~(h); scan at
+\url{https://archive.org/details/reportandplansa00schngoog}.
+\bibitem{nbs1982} R.~D.~Marshall, E.~O.~Pfrang, E.~V.~Leyendecker, K.~A.~Woodward,
+\emph{Investigation of the Kansas City Hyatt Regency walkways collapse}, Building Science
+Series~143, National Bureau of Standards, 1982, \doi{10.6028/NBS.BSS.143}.
+\bibitem{mathlib} The mathlib Community, \emph{The Lean mathematical library}, CPP 2020,
+doi:10.1145/3372885.3373824.
+\bibitem{leanpool} LeanPool, \emph{lean-pool}, module \texttt{BondGraphs},
+\url{https://github.com/LeanPool/lean-pool/tree/14aa6ad3f20a345dfcd308390a80279ed7679ca4/LeanPool/BondGraphs}.
+\bibitem{lean4} L.~de~Moura, S.~Ullrich, \emph{The Lean~4 Theorem Prover and Programming
+Language}, CADE-28, LNCS, 2021, 625--635, doi:10.1007/978-3-030-79876-5\_37.
+\bibitem{cra2024} Regulation (EU) 2024/2847 of the European Parliament and of the Council of
+23 October 2024 on horizontal cybersecurity requirements for products with digital elements
+(Cyber Resilience Act), OJ L, 2024/2847, 20.11.2024,
+\url{http://data.europa.eu/eli/reg/2024/2847/oj}.
+\bibitem{spdx} ISO/IEC 5962:2021, \emph{SPDX Specification V2.2.1}; current version SPDX~3.0.1, with its Security profile,
+\url{https://spdx.dev/use/specifications/}.
+\bibitem{cyclonedx} ECMA-424, \emph{CycloneDX Bill of Materials Specification}, 2nd edition,
+December 2025 (CycloneDX v1.7).
+\bibitem{ifc} ISO 16739-1:2024, \emph{Industry Foundation Classes (IFC) for data sharing in the
+construction and facility management industries}, buildingSMART International / ISO.
+\bibitem{en1990} EN 1990:2002, \emph{Eurocode -- Basis of structural design}, CEN.
+\bibitem{en1993} EN 1993-1-1:2005, \emph{Eurocode 3: Design of steel structures -- Part 1-1:
+General rules and rules for buildings}, CEN.
+\bibitem{en10025} EN 10025-2, \emph{Hot rolled products of structural steels -- Part 2: Technical
+delivery conditions for non-alloy structural steels}, CEN.
+\bibitem{cpr2011} Regulation (EU) No 305/2011 of the European Parliament and of the Council of
+9 March 2011 laying down harmonised conditions for the marketing of construction products,
+\url{http://data.europa.eu/eli/reg/2011/305/oj}.
+\bibitem{axiom2026} Axiom Math, \emph{Formally Verifying OpenSSL -- Technical Report},
+16~December~2026, \url{https://axiommath.ai/research/technical-report-openssl}.
+\bibitem{fagin1977} R.~Fagin, \emph{Multivalued dependencies and a new normal form for relational
+databases}, ACM Transactions on Database Systems 2 (1977), 262--278, \doi{10.1145/320557.320571}.
+\bibitem{gibson2026} J.~Gibson, \emph{Sheaves as a Means of Maintaining Consistency in
+Model-based Systems Engineering}, arXiv:2605.08609v1, 2026.
+\bibitem{qasim2022} U.~Qasim, A.~Rashid, O.~Hasan, \emph{Formalization of bond graph using
+higher-order-logic theorem proving}, ISA Transactions 128 (2022), 453--469,
+doi:10.1016/j.isatra.2021.11.042.
+\end{thebibliography}
+\end{document}
