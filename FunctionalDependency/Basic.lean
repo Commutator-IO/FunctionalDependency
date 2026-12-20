@@ -145,7 +145,8 @@ theorem exists_join_proj_ne :
 
 /-- The full relation is the join of its projections… -/
 theorem join_proj_univ :
-    join (projAB (Set.univ : Set (Unit × Bool × Bool))) (projAC Set.univ) = Set.univ := by
+    join (projAB (Set.univ : Set (Unit × Bool × Bool)))
+      (projAC (Set.univ : Set (Unit × Bool × Bool))) = Set.univ := by
   refine Set.eq_univ_of_forall fun t ↦ ?_
   exact ⟨⟨t.2.2, Set.mem_univ _⟩, ⟨t.2.1, Set.mem_univ _⟩⟩
 
