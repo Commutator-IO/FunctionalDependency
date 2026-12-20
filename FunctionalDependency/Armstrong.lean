@@ -50,6 +50,7 @@ def Sat (T : Set (U → V)) (X Y : Finset U) : Prop :=
 
 variable [DecidableEq U]
 
+omit [DecidableEq U] in
 theorem sat_refl (T : Set (U → V)) {X Y : Finset U} (h : Y ⊆ X) : Sat T X Y :=
   fun _ _ _ _ hts a ha ↦ hts a (h ha)
 
@@ -60,6 +61,7 @@ theorem Sat.augment {T : Set (U → V)} {X Y : Finset U} (Z : Finset U) (h : Sat
   · exact h t ht s hs (fun b hb ↦ hts b (Finset.mem_union_left _ hb)) a ha
   · exact hts a (Finset.mem_union_right _ ha)
 
+omit [DecidableEq U] in
 theorem Sat.trans {T : Set (U → V)} {X Y Z : Finset U} (h₁ : Sat T X Y) (h₂ : Sat T Y Z) :
     Sat T X Z :=
   fun t ht s hs hts ↦ h₂ t ht s hs (h₁ t ht s hs hts)
@@ -162,17 +164,15 @@ inductive Member
   | yieldStrength
   deriving DecidableEq
 
-open Member
-
 /-- Profile and grade together determine the area and the yield strength. -/
 example :
-    Derives {({grade}, {yieldStrength}), ({profile}, {area})} {profile, grade}
-      {area, yieldStrength} := by
+    Derives {({Member.grade}, {Member.yieldStrength}), ({Member.profile}, {Member.area})}
+      {Member.profile, Member.grade} {Member.area, Member.yieldStrength} := by
   apply derives_of_forall
   intro a ha
   simp only [Finset.mem_insert, Finset.mem_singleton] at ha
   rcases ha with rfl | rfl
-  · exact (Derives.refl (Y := {profile}) (by simp)).trans (Derives.mem (by simp))
-  · exact (Derives.refl (Y := {grade}) (by simp)).trans (Derives.mem (by simp))
+  · exact (Derives.refl (Y := {Member.profile}) (by simp)).trans (Derives.mem (by simp))
+  · exact (Derives.refl (Y := {Member.grade}) (by simp)).trans (Derives.mem (by simp))
 
 end FunctionalDependency.Armstrong
