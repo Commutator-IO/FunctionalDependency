@@ -5,6 +5,7 @@ Authors: Michel Hua
 -/
 module
 
+public import LeanPool.RelationalDependencies
 public import FunctionalDependency.Basic
 public import FunctionalDependency.Update
 public import FunctionalDependency.Examples
