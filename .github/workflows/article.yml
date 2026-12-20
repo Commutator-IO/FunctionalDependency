@@ -31,6 +31,8 @@ jobs:
           cp site/index.html _site/
           tectonic docs/article/article.tex
           cp docs/article/article.pdf _site/functional-dependencies.pdf
+          tectonic docs/article/article-fr.tex
+          cp docs/article/article-fr.pdf _site/dependances-fonctionnelles.pdf
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

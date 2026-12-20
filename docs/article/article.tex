@@ -5,7 +5,7 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage[margin=2.6cm]{geometry}
 \usepackage{xcolor}
-\usepackage{footmisc}
+\usepackage[para]{footmisc}
 \usepackage{ragged2e}
 \renewcommand{\footnotelayout}{\RaggedRight}
 \usepackage{booktabs,array}
@@ -25,7 +25,7 @@
 % Long Lean names may break after an underscore or a dot.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Lean sources, cited at a fixed commit of FunctionalDependency.
-\newcommand{\leancommit}{856251a029dbfbb628bf3b4286fd19a1331f03ca}
+\newcommand{\leancommit}{f5b1a833b980bf09d71194256b3138e6601ecb06}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -41,6 +41,7 @@
 \newcommand{\EP}[2]{\LL{Eurocode/PortalFrame}{#1}{#2}}
 \newcommand{\RI}[2]{\LL{Eurocode/RealIfc}{#1}{#2}}
 \newcommand{\AK}[2]{\LL{Process/Alkylation}{#1}{#2}}
+\newcommand{\AR}[2]{\LL{Armstrong}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \title{When can a table be split without loss?\\Functional dependencies in Lean, with three
@@ -50,7 +51,7 @@ applications}
 
 \begin{document}
 \sloppy
-\raggedbottom
+\raggedbottom\setlength{\skip\footins}{9pt plus 3pt minus 3pt}
 \maketitle
 
 \begin{abstract}
@@ -60,7 +61,8 @@ materials repeats the name of a package on every line, another keeps a table of 
 translation between the two shapes is usually validated by tests on a few files. We state the
 condition under which it loses nothing, a functional dependency, and prove in the Lean~4 proof
 assistant, with the Mathlib library, that it is necessary and sufficient for every table, together
-with Heath's theorem on lossless decomposition. We then read the same condition in three
+with the classical theorems of Heath and Fagin on lossless decomposition and Armstrong's
+theorem on reasoning with several dependencies. We then read the same condition in three
 settings: the building information model and the structural analysis model of a steel portal
 frame, where the Eurocode cross-section checks give the same verdict on both sides; the bill of
 materials of a refinery stream, where the molecular formula carries the material balance but not
@@ -98,7 +100,10 @@ table may be split into smaller ones~\cite{codd1970,heath1971}. This article doe
   and proves the two facts that matter in practice (Section~\ref{sec:fd}): a column can be moved
   to a separate table keyed by another column exactly when the second determines the first; and,
   by Heath's theorem, when one attribute determines another the table is the join of the two
-  smaller tables, so splitting it loses nothing.
+  smaller tables, so splitting it loses nothing. It also proves the two classical results behind
+  these: Fagin's theorem, by which a multivalued dependency is the exact condition for a lossless
+  split, and Armstrong's theorem, by which three rules derive exactly the dependencies that follow
+  from given ones.
 \item It reads these facts in three engineering settings, structural steel
   (Section~\ref{sec:eurocode}), a refinery stream (Section~\ref{sec:process}) and software bills
   of materials (Section~\ref{sec:data}), where each assumption of a conversion becomes a statement
@@ -206,9 +211,68 @@ Without the dependency the join can add rows: from $\{(0,0,0),(0,1,1)\}$ it prod
 which was not there.\footnote{\BA{156}{exists\_join\_proj\_ne}.} The dependency is sufficient but not
 necessary: the full table on $\{\ast\}\times\{0,1\}\times\{0,1\}$ is the join of its projections,
 although $A$ does not determine $B$.\footnote{\BA{166}{join\_proj\_univ},
-\BA{173}{not\_fd\_univ}.} The exact
-condition is a multivalued dependency, introduced by Fagin~\cite{fagin1977}; it is not used
-below, because in each application the dependency itself is what the data must satisfy.
+\BA{173}{not\_fd\_univ}.} The exact condition was found by Fagin~\cite{fagin1977}. The
+\emph{multivalued dependency} $A\twoheadrightarrow B$ holds in $T$ when, for any two rows
+$(a,b,c)$ and $(a,b',c')$ with the same value of $A$, the row $(a,b,c')$ is also in $T$: the
+values of $B$ and of $C$ that go with a given $a$ combine freely.\footnote{\BA{178}{MVD}.}
+
+\begin{theorem}[Fagin~\cite{fagin1977}]\label{th:fagin}
+$T$ is the join of its projections on $A,B$ and on $A,C$ if and only if
+$A\twoheadrightarrow B$ holds in $T$.\footnote{\BA{188}{join\_proj\_eq\_iff\_mvd}.}
+\end{theorem}
+
+\begin{proof}
+If $T$ is the join, the rows $(a,b,c)$ and $(a,b',c')$ give the pairs $(a,b)$ and $(a,c')$, so
+$(a,b,c')$ is in the join, hence in $T$. Conversely, a triple $(a,b,c)$ of the join comes from rows
+$(a,b,c')$ and $(a,b',c)$, and the multivalued dependency applied to these two rows gives
+$(a,b,c)$.
+\end{proof}
+
+A functional dependency is a multivalued one,\footnote{\BA{181}{mvd\_of\_fd}.} so Heath's
+theorem is the special case; the full table above satisfies $A\twoheadrightarrow B$ without
+$A\to B$.\footnote{\BA{199}{mvd\_univ}.} The applications below use the functional dependency,
+because in each of them it is what the data must satisfy anyway.
+
+\subsection{Several dependencies at once: Armstrong's rules}
+
+A schema usually carries several dependencies, and one wants to know which others follow from
+them. In the steel example the grade determines the yield strength and the profile determines
+the area; does the pair (profile, grade) determine the pair (area, yield strength)? Armstrong
+answered such questions with three rules~\cite{armstrong1974}. For sets of columns $X,Y,Z$:
+\begin{itemize}
+\item \emph{reflexivity}: $X\to Y$ whenever $Y\subseteq X$;
+\item \emph{augmentation}: from $X\to Y$, infer $X\cup Z\to Y\cup Z$;
+\item \emph{transitivity}: from $X\to Y$ and $Y\to Z$, infer $X\to Z$.
+\end{itemize}
+Here a table is a set of rows, a row gives a value to every column, and $X\to Y$ holds when two
+rows that agree on all columns of $X$ agree on all columns of $Y$.\footnote{\AR{48}{Sat},
+\AR{70}{Derives}.}
+
+\begin{theorem}[Armstrong~\cite{armstrong1974}]\label{th:armstrong}
+Let $F$ be a set of functional dependencies. A dependency $X\to Y$ can be derived from $F$ by
+the three rules if and only if it holds in every table that satisfies all of
+$F$.\footnote{\AR{153}{derives\_iff\_sat}.}
+\end{theorem}
+
+\begin{proof}
+The rules are sound: each preserves satisfaction in a given table, so by induction on the
+derivation every derived dependency holds wherever $F$ holds.\footnote{\AR{79}{sat\_of\_derives}.}
+For completeness, call the \emph{closure} $X^+$ the set of columns $a$ such that $X\to\{a\}$ can be
+derived; a derivation of $X\to Y$ exists exactly when $Y\subseteq X^+$, using the union rule, itself
+derived from the three.\footnote{\AR{88}{Derives.union}, \AR{116}{derives\_iff\_subset\_closure}.}
+Now take the table with two rows that agree exactly on the columns of $X^+$. A dependency
+$W\to Z$ of $F$ holds in it: if the rows agree on $W$, then $W\subseteq X^+$, so $X\to W$ and then
+$X\to Z$ are derived, and $Z\subseteq X^+$. If $X\to Y$ holds in every table satisfying $F$, it holds
+in this one; the rows agree on $X\subseteq X^+$, hence on $Y$, so $Y\subseteq X^+$ and $X\to Y$ is
+derived.\footnote{\AR{126}{derives\_of\_sat}.}
+\end{proof}
+
+In the steel example, reflexivity gives (profile, grade) $\to$ profile, transitivity with
+profile $\to$ area gives (profile, grade) $\to$ area, likewise for the yield strength, and the
+union rule combines the two.\footnote{The \texttt{example} at the end of the Armstrong file.} A
+check on a cross-section, which reads the area and the yield strength, therefore depends only on
+the profile and the grade. The closure $X^+$ is also what databases compute to find the keys of a
+table: $X$ is a key when $X^+$ contains every column.
 
 \subsection{The same question in three languages}
 
@@ -833,6 +897,9 @@ delivery conditions for non-alloy structural steels}, CEN.
 \url{http://data.europa.eu/eli/reg/2011/305/oj}.
 \bibitem{axiom2026} Axiom Math, \emph{Formally Verifying OpenSSL -- Technical Report},
 16~December~2026, \url{https://axiommath.ai/research/technical-report-openssl}.
+\bibitem{armstrong1974} W.~W.~Armstrong, \emph{Dependency structures of data base
+relationships}, in: Information Processing~74 (Proc.\ IFIP Congress), North-Holland, 1974,
+580--583.
 \bibitem{fagin1977} R.~Fagin, \emph{Multivalued dependencies and a new normal form for relational
 databases}, ACM Transactions on Database Systems 2 (1977), 262--278, \doi{10.1145/320557.320571}.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface

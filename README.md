@@ -35,7 +35,10 @@ relational databases.
 | `X → Y` iff `Y` is a function of `X` (Mathlib's `Function.FactorsThrough`) | `holds_iff_exists_comp`, `holds_iff_factorsThrough` |
 | Heath (1971): if `A → B`, a relation on `A, B, C` is the join of its projections on `A, B` and `A, C` | `join_proj_eq_of_fd` |
 | Without the dependency the join can add rows | `exists_join_proj_ne` |
-| The dependency is sufficient, not necessary, for a lossless join (the exact condition is a multivalued dependency, Fagin 1977) | `join_proj_univ`, `not_fd_univ` |
+| The dependency is sufficient, not necessary, for a lossless join | `join_proj_univ`, `not_fd_univ` |
+| Fagin (1977): a relation is the join of its projections iff the multivalued dependency `A ↠ B` holds | `join_proj_eq_iff_mvd`, `mvd_of_fd` |
+| Armstrong (1974): reflexivity, augmentation and transitivity derive exactly the dependencies that hold in every relation satisfying the given ones | `Armstrong.derives_iff_sat`, `sat_of_derives`, `derives_of_sat` |
+| `X → Y` is derived iff `Y` lies in the closure of `X` | `Armstrong.derives_iff_subset_closure` |
 
 ## Applications
 
