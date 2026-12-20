@@ -61,8 +61,7 @@
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \begin{document}
-\title{Quand peut-on scinder une table sans perte ?\\Dépendances fonctionnelles en Lean, et trois
-applications}
+\title{Convertir une nomenclature sans perte :\\trois domaines d'ingénierie vérifiés en Lean}
 \author{Michel Hua}
 \date{Décembre 2026}
 \sloppy
@@ -70,25 +69,21 @@ applications}
 \maketitle
 
 \begin{abstract}
-Les ingénieurs conservent les mêmes données sous des formes différentes : une maquette numérique
-inscrit la limite d'élasticité sur chaque poutre, un logiciel de calcul la garde une seule fois
-dans une table des nuances d'acier ; une nomenclature répète le nom d'un paquet à chaque ligne,
-une autre tient une table des composants. On valide d'ordinaire la traduction d'une forme à
-l'autre par des tests sur quelques fichiers. Nous énonçons la condition sous laquelle elle ne perd
-rien, une dépendance fonctionnelle, et nous démontrons dans l'assistant de preuve Lean~4, avec la
-bibliothèque Mathlib, qu'elle est nécessaire et suffisante pour toute table, ainsi que les
-théorèmes classiques de Heath et de Fagin sur la décomposition sans perte et ceux
-d'Armstrong et de Beeri, Fagin et Howard sur le raisonnement avec plusieurs dépendances. Nous démontrons aussi la correction des
-algorithmes qui en découlent : calculer les conséquences de dépendances, découper une table en forme
-normale de Boyce--Codd, compter les lignes qui contredisent une dépendance. Nous lisons ensuite la même condition
-dans trois cadres : la maquette numérique et le modèle de calcul d'un portique en acier, où les
-vérifications de section des Eurocodes donnent le même verdict des deux côtés ; la nomenclature
-d'un flux de raffinerie, où la formule brute porte le bilan matière mais pas la différence entre
-deux isomères ; les formats SPDX et CycloneDX des nomenclatures logicielles, avec leurs
-déclarations de vulnérabilité. Les vérifications tirées des théorèmes s'exécutent sur des fichiers
-réels avec un court script, ici sur 50 fichiers IFC publics et les nomenclatures de 20 images de
-conteneurs. Tous les énoncés sont démontrés dans un dépôt public. Les théorèmes sont classiques ; l'apport est
-leur application à des données d'ingénierie, avec chaque hypothèse énoncée et vérifiée.
+Une charpente en acier, un flux de raffinerie et un logiciel ont chacun leur nomenclature, et dans
+chaque domaine elle existe sous plusieurs formes. Une maquette numérique inscrit la limite d'élasticité
+sur chaque poutre, alors qu'un logiciel de calcul la garde une seule fois dans une table des nuances
+d'acier ; un flux se décrit par constituant ou par formule brute ; une nomenclature logicielle s'écrit en
+SPDX ou en CycloneDX. Quand peut-on convertir une forme en l'autre sans rien perdre ni inventer ? Nous
+donnons une même condition pour les trois domaines : deux lignes qui ont la même clé doivent porter les
+mêmes valeurs. Les bases de données l'appellent une dépendance fonctionnelle. Nous démontrons dans
+l'assistant de preuve Lean~4 qu'elle est nécessaire et suffisante pour toute table, puis nous la lisons
+dans chaque domaine. Pour l'acier, les vérifications de section des Eurocodes donnent le même verdict des
+deux côtés. Pour le flux, la formule porte le bilan matière mais pas la différence entre deux isomères.
+Pour le logiciel, l'URL de paquet joue le rôle de clé dans les fichiers d'un même outil, et n'y suffit plus
+entre deux outils. Un court script, \texttt{fdcheck}, exécute la vérification sur des fichiers réels, ici
+50 fichiers IFC publics et les nomenclatures de 20 images de conteneurs. Une annexe présente la théorie
+classique qui est derrière cette condition, elle aussi démontrée en Lean, jusqu'au théorème de complétude
+de Beeri, Fagin et Howard.
 \end{abstract}
 
 \noindent\textbf{Mots-clés :} dépendance fonctionnelle ; normalisation ; maquette numérique (BIM) ;
@@ -97,61 +92,85 @@ nomenclature logicielle (SBOM) ; vérification formelle ; Lean
 \section{Introduction}
 \label{sec:intro}
 
-Une poutre en acier d'une maquette numérique porte son profilé, IPE~300, sa nuance d'acier, S355,
-et à côté les nombres dont l'ingénieur a besoin : l'aire de la section du profilé, la limite
-d'élasticité de la nuance. Un logiciel de calcul de structures range la même poutre autrement. La
-barre renvoie à une ligne d'une table des sections, où l'aire de l'IPE~300 est écrite une fois, et
-à une ligne d'une table des matériaux, où la limite d'élasticité du S355 est écrite une fois.
-Exporter la maquette vers le logiciel de calcul, c'est construire ces deux tables à partir des
-poutres.
-
-Cela ne marche que si les poutres s'accordent entre elles. Si une poutre en S355 indique 355~MPa
-et une autre 345~MPa, il n'y a pas de table des matériaux à construire : la ligne du S355 devrait
-porter deux valeurs. Le convertisseur doit alors en choisir une, ou arrondir, et le calcul tourne
-sur des nombres qui ne sont pas ceux de la maquette. La condition qui exclut ce cas se dit
-simplement : \emph{deux poutres de même nuance ont la même limite d'élasticité}. C'est une
-dépendance fonctionnelle, que l'on note $\textit{nuance}\to\textit{limite d'élasticité}$.
-
-Les dépendances fonctionnelles viennent de la théorie des bases de données relationnelles, où
-elles décident de la façon dont une table peut être découpée en tables plus
-petites~\cite{codd1970,heath1971}. Cet article fait trois choses.
+Une nomenclature liste les éléments d'un ensemble, avec quelques attributs pour chacun. Une même
+nomenclature existe souvent sous deux formes, parce que deux outils en ont besoin, et il faut convertir
+l'une en l'autre. Cet article examine trois conversions de ce genre.
 
 \begin{itemize}
-\item Il présente les dépendances fonctionnelles depuis le début, sans autre prérequis que la
-  notion de table, et démontre les deux faits qui comptent en pratique (section~\ref{sec:fd}) :
-  une colonne peut être déplacée dans une table séparée indexée par une autre colonne exactement
-  quand la seconde détermine la première ; et, d'après le théorème de Heath, quand un attribut en
-  détermine un autre, la table est la jointure des deux tables plus petites, de sorte que la
-  découper ne perd rien. Il démontre aussi trois résultats classiques qui sont derrière : le
-  théorème de Fagin, selon lequel une dépendance multivaluée est la condition exacte d'une
-  décomposition sans perte ; le théorème d'Armstrong, selon lequel trois règles dérivent
-  exactement les dépendances qui découlent de dépendances données ; et le théorème de Beeri, Fagin et
-  Howard, qui fait de même pour les dépendances fonctionnelles et multivaluées réunies.
-\item Il lit ces faits dans trois cadres d'ingénierie, la construction métallique
-  (section~\ref{sec:eurocode}), un flux de raffinerie (section~\ref{sec:process}) et les
-  nomenclatures logicielles (section~\ref{sec:data}), où chaque hypothèse d'une conversion devient
-  un énoncé que l'on peut vérifier ou réfuter.
-\item Il transforme les théorèmes en une vérification qui s'exécute sur des fichiers réels
-  (section~\ref{sec:tool}).
+\item \emph{L'acier.} Une maquette numérique liste des poutres et des poteaux, et inscrit sur chacun son
+  profilé, IPE~300, sa nuance d'acier, S355, et les nombres qui vont avec. Un logiciel de calcul de
+  structures écrit l'aire de l'IPE~300 une seule fois, dans une table des sections, et la limite
+  d'élasticité du S355 une seule fois, dans une table des matériaux.
+\item \emph{Le raffinage.} Un flux liste ses constituants. On peut le tenir par constituant, l'isobutane et
+  le n-butane sur deux lignes, ou le regrouper par formule brute, $\mathrm{C_4H_{10}}$ sur une seule.
+\item \emph{Le logiciel.} Une image de conteneur liste ses paquets, dans l'un de deux formats, SPDX ou
+  CycloneDX.
 \end{itemize}
 
-\emph{Apport de l'article.} Les théorèmes de la section~\ref{sec:fd} sont
-classiques, publiés entre 1971 et 1995, et celui d'Armstrong a été vérifié par ordinateur bien avant
-cet article (section~\ref{sec:discussion}). L'apport tient à l'usage qui en est fait : une même
-condition, énoncée une fois, qui décide si une conversion est possible dans trois cadres
-d'ingénierie ; les hypothèses de chaque codage, écrites puis démontrées ou réfutées ; et la
-vérification exécutée sur des fichiers publics. Les trois applications reposent sur le
-théorème de normalisation (théorème~\ref{th:norm}). Les autres résultats de la
-section~\ref{sec:fd} disent comment découper une table et comment raisonner avec plusieurs
-dépendances ; l'exemple de l'acier s'en sert pour expliquer les tables d'un modèle de calcul.
+Le même accident peut arriver dans les trois cas. Supposons qu'une poutre en S355 indique 355~MPa et une
+autre 345~MPa. Il n'y a pas de table des matériaux à construire, car la ligne du S355 devrait porter deux
+valeurs. Le convertisseur doit alors en choisir une, et le calcul tourne sur des nombres qui ne sont pas
+ceux de la maquette. De même, une table qui n'a qu'une ligne pour $\mathrm{C_4H_{10}}$ ne peut pas dire si
+la molécule réagit, puisque l'isobutane réagit et le n-butane non. La condition qui exclut ce cas tient en
+une phrase : \emph{deux lignes qui ont la même clé ont les mêmes valeurs}. C'est une dépendance
+fonctionnelle, que l'on note $\textit{nuance}\to\textit{limite d'élasticité}$. Elle vient de la théorie des
+bases de données relationnelles, où elle décide de la façon dont une table peut être découpée en tables
+plus petites~\cite{codd1970,heath1971}.
 
-Chaque énoncé est démontré en Lean~4~\cite{lean4} avec Mathlib~\cite{mathlib}, sa seule
-dépendance ; une note de bas de page ou un nom en police à chasse fixe renvoie à la preuve, à un
-commit fixé du dépôt. Une preuve vérifiée par Lean vaut pour toute entrée qui satisfait ses
-hypothèses, et pas seulement pour les fichiers essayés. Rien n'est profond dans ces preuves : il
-s'agit d'énoncer exactement la condition, et avec elle chaque hypothèse du codage.
+La table~\ref{tab:summary} donne la clé de chaque nomenclature, les attributs que cette clé doit déterminer
+et les échecs constatés.
 
-\section{Dépendances fonctionnelles}
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
+\toprule
+Cadre & Clé & Attributs déterminés & Échecs\\
+\midrule
+Éléments en acier, BIM $\to$ calcul (section~\ref{sec:eurocode}) & nuance ; profilé & $f_y$, $E$ ;
+aire $A$ & Deux éléments de même nuance avec des $f_y$ différents : pas de table des matériaux.
+Les éléments non structurels n'ont pas de barre. Dans un fichier IFC réel : aucune limite
+d'élasticité, et un profilé auquel manquent deux dimensions.\\
+\addlinespace
+Flux de raffinerie (section~\ref{sec:process}) & formule brute & masse molaire & L'isobutane et le
+n-butane partagent $\mathrm{C_4H_{10}}$ : aucune table indexée par la formule ne peut dire lequel
+réagit, et agréger la cinétique par formule n'est pas exact.\\
+\addlinespace
+Nomenclatures logicielles, SPDX $\leftrightarrow$ CycloneDX (section~\ref{sec:data}) & URL de
+paquet & nom, version, fournisseur & Les services se perdent de CycloneDX vers SPDX. Entre deux
+outils, l'URL de paquet n'est pas une clé commune (32 sur 149 concordent). Des états VEX
+fusionnent à la traduction (annexe~\ref{app:vex}).\\
+\addlinespace
+Fichiers publics (section~\ref{sec:tool}) & nom du profilé & section & Échoue dans un seul des
+25 fichiers IFC avec barres (\texttt{30mm\_Square}) ; 14 d'entre eux laissent des barres sans
+profilé, 24 sans résistance.\\
+\bottomrule
+\end{tabular}
+\caption{Les trois applications et le corpus : la clé, les attributs qu'elle doit déterminer, et
+les échecs.}
+\label{tab:summary}
+\end{table}
+
+La section~\ref{sec:fd} énonce la condition et démontre que c'est exactement la bonne, sans autre prérequis
+que la notion de table. Les sections~\ref{sec:eurocode}, \ref{sec:process} et~\ref{sec:data} prennent les
+trois nomenclatures l'une après l'autre et leur posent les mêmes questions : que contient-elle, quelle est
+la clé, qu'est-ce qui casse, et que se passe-t-il sur des fichiers réels ? La section~\ref{sec:tool}
+exécute la vérification sur des fichiers publics. L'annexe~\ref{app:theory} va plus loin dans la théorie,
+pour qui veut traiter plusieurs dépendances à la fois ; les trois sections sur les nomenclatures n'en ont
+pas besoin.
+
+\emph{Apport de l'article.} Les théorèmes sur les dépendances fonctionnelles sont classiques, publiés entre
+1971 et 1995, et certains ont été vérifiés par ordinateur bien avant cet article
+(section~\ref{sec:discussion}). L'apport tient à l'usage qui en est fait : une même condition qui décide si
+une conversion est possible dans trois domaines d'ingénierie, les hypothèses de chaque codage, écrites puis
+démontrées ou réfutées, et la vérification exécutée sur des fichiers publics. L'annexe y ajoute une preuve
+en Lean du théorème de complétude de Beeri, Fagin et Howard, dont nous n'avons trouvé aucune formalisation
+antérieure.
+
+Chaque énoncé est démontré en Lean~4~\cite{lean4} avec Mathlib~\cite{mathlib}, sa seule dépendance ; une
+note de bas de page renvoie à la preuve, à un commit fixé du dépôt. Une preuve vérifiée par Lean vaut pour
+toute entrée qui satisfait ses hypothèses, et pas seulement pour les fichiers essayés.
+
+\section{Quand une colonne peut avoir sa propre table}
 \label{sec:fd}
 
 \subsection{Tables et dépendances}
@@ -252,7 +271,540 @@ et $(a,b,c)=(a,b',c)$ est une ligne de $T$.
 \end{proof}
 
 Sans la dépendance, la jointure peut ajouter des lignes : à partir de $\{(0,0,0),(0,1,1)\}$ elle
-produit $(0,0,1)$, qui n'y était pas.\footnote{\BA{156}{exists\_join\_proj\_ne}.} La dépendance
+produit $(0,0,1)$, qui n'y était pas.\footnote{\BA{156}{exists\_join\_proj\_ne}.} \subsection{Du théorème à la vérification}
+
+Le théorème~\ref{th:norm} transforme une conversion en vérification. Avant de construire une table des
+sections à partir des poutres, on vérifie profilé~$\to$~aire ; avant de construire une table des composants à
+partir d'une nomenclature logicielle, on vérifie que l'URL de paquet détermine le nom et la version. Si la
+vérification passe, la table séparée existe, elle est unique, et la rejoindre redonne les données d'origine.
+Si elle échoue, aucun convertisseur ne peut être correct, et les lignes fautives montrent ce qu'il faut
+corriger dans la source.
+
+Savoir si $X\to Y$ est satisfaite dans une table finie est décidable. La
+définition donne un test quadratique, qui compare toutes les paires de lignes, que Lean exécute et
+dont il démontre la correction :\footnote{\BA{108}{check}, \BA{111}{check\_iff}.} sur les lignes
+$(355,7850)$, $(355,7850)$, $(235,7850)$ il répond vrai, et sur $(355,7850)$, $(355,7800)$ faux.
+En pratique on regroupe les lignes par valeur de $X$, au moyen d'un tri ou d'une table de hachage,
+et l'on cherche un groupe qui porte deux valeurs de $Y$ ; cela prend un temps $O(n\log n)$, ou
+$O(n)$ en moyenne, et c'est ce que fait le script de la section~\ref{sec:tool}. Lean démontre aussi que trier les lignes et
+comparer seulement les voisines donne la même réponse que comparer toutes les
+paires ;\footnote{\FC{79}{checkFast\_eq\_check}.} les temps de calcul ne sont pas formalisés. Les groupes fautifs
+sont exactement les lignes qu'un utilisateur doit corriger.
+
+\section{Un portique en acier : maquette numérique et calcul de structure}
+\label{sec:eurocode}
+
+\paragraph{La nomenclature.} Une maquette numérique, échangée au format IFC~\cite{ifc},
+contient des éléments physiques, chacun portant un nom de profilé, un nom de nuance d'acier, un
+indicateur disant s'il est structurel, et les propriétés de section et de matériau inscrites sur
+l'élément. C'est une nomenclature à une ligne par élément. Un logiciel de calcul de structures contient des barres qui renvoient à une table des
+sections et à une table des matériaux. 
+\paragraph{La clé.} Il y a deux clés, et deux dépendances fonctionnelles à vérifier : la nuance
+détermine la limite d'élasticité $f_y$ et le module d'élasticité $E$, et le profilé détermine
+l'aire de la section $A$ (figure~\ref{fig:bim}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw,rounded corners,align=left,inner sep=5pt},
+  tab/.style={draw,align=left,inner sep=4pt,fill=black!3}]
+\node[box] (bim) at (0,0) {\textbf{vue BIM} (IFC)\\[2pt]
+  \begin{tabular}{@{}lllll@{}}
+  élément & profilé & nuance & $A$ & struct.\\\hline
+  poteau gauche & IPE 300 & S355 & 5381 & oui\\
+  poteau droit & IPE 300 & S355 & 5381 & oui\\
+  traverse & IPE 300 & S355 & 5381 & oui\\
+  bardage & panneau & -- & -- & \textbf{non}
+  \end{tabular}};
+\node[box] (bars) at (-3,-3.0) {\textbf{vue de calcul}\\barres : poteau gauche,\\poteau droit, traverse};
+\node[tab,anchor=west] (sec) at (0.6,-2.4) {\textbf{sections}\quad IPE 300 : $A=5381$ mm$^2$};
+\node[tab,anchor=west] (mat) at (0.6,-3.6) {\textbf{matériaux}\quad S355 : $f_y=355$, $E=210000$ N/mm$^2$};
+\draw[->] (bars.east) -- (sec.west);
+\draw[->] (bars.east) -- (mat.west);
+\draw[->,thick,penHua] (bars.north) -- node[right]{aplatir} (bars.north |- bim.south);
+\end{tikzpicture}
+\caption{Les deux vues du portique. L'aplatissement inscrit les valeurs des tables sur chaque
+barre ; les deux dépendances fonctionnelles (nuance $\to f_y,E$ ; profilé $\to A$) reconstituent
+les tables à partir des éléments. Le panneau de bardage n'a pas de barre.}
+\label{fig:bim}
+\end{figure}
+
+Aplatir un modèle de calcul donne une maquette qui satisfait les deux
+dépendances.\footnote{\EB{111}{AnalyticalModel.gradeFD\_flatten}, \EB{116}{AnalyticalModel.profileFD\_flatten}.}
+Réciproquement, les propriétés des éléments proviennent d'une table des sections et d'une table
+des matériaux, indexées injectivement par nom et dont chaque entrée sert, exactement quand le nom
+de nuance détermine $f_y$ et $E$ et que le nom de profilé détermine
+$A$ :\footnote{\EB{122}{BimModel.exists\_tables\_iff}.} c'est le théorème~\ref{th:norm}, appliqué
+deux fois. 
+\paragraph{Les échecs possibles.} Deux éléments de même nuance avec des $f_y$ différents ne laissent aucune
+table des matériaux, comme dans l'introduction. Les éléments marqués non structurels, une cloison ou un panneau de façade, n'ont pas
+d'homologue dans le modèle de calcul, si bien que les éléments structurels ne recouvrent pas la
+maquette.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} C'est l'exigence que chaque
+ligne serve, mise en défaut entre les deux modèles : une conversion vers le calcul laisse tomber
+le bardage, et doit le dire.
+
+\paragraph{Les vérifications Eurocode se conservent.} Du côté du calcul, le format de vérification des Eurocodes est un énoncé qui porte sur les attributs : la
+valeur de calcul de l'effet d'une action ne dépasse pas la résistance de calcul,
+$E_d\le R_d$.\footnote{EN~1990, \S6.4~\cite{en1990} ; \ES{44}{UlsHolds}.} Pour un élément en acier
+tendu, la résistance plastique de calcul de la section brute est
+$N_{t,Rd}=Af_y/\gamma_{M0}$,\footnote{EN~1993-1-1, \S6.2.3~\cite{en1993} ; \ES{55}{TensionCheck}.}
+et pour la compression d'une section de classe 1 à 3 l'expression est la
+même.\footnote{\S6.2.4 ; \ES{52}{compressionResistance}.} Le coefficient partiel $\gamma_{M0}$ est
+un paramètre, que les annexes nationales peuvent fixer. La vérification survit à
+l'aplatissement : la vérification d'une barre et celle du même élément dans le modèle aplati sont
+le même énoncé,\footnote{\ES{93}{bimTensionCheck\_flatten}.} et, sous les deux dépendances, la
+vérification d'un élément ne dépend que du nom de son profilé et de celui de sa
+nuance.\footnote{\ES{99}{BimModel.bimTensionCheck\_congr}.}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,>=stealth]
+\def\W{6}\def\H{4}
+\fill[black!6] (\W,0.3) rectangle (\W+0.35,\H-0.3);
+\draw[black!45,dashed] (\W,0.3) rectangle (\W+0.35,\H-0.3);
+\node[black!55,align=left,anchor=west] at (\W+0.45,1.0) {bardage\\(non structurel)};
+\draw[line width=2.2pt] (0,0) -- (0,\H) -- (\W,\H) -- (\W,0);
+\foreach \x in {0,\W} {
+  \draw (\x-0.35,-0.3) -- (\x,0) -- (\x+0.35,-0.3) -- cycle;
+  \draw (\x-0.5,-0.3) -- (\x+0.5,-0.3);
+  \foreach \t in {-0.45,-0.25,...,0.45} \draw (\x+\t,-0.3) -- (\x+\t-0.12,-0.45);
+}
+\draw[->,very thick,red!70!black] (0,\H+1.2) -- (0,\H+0.08)
+  node[pos=0,above]{$N_{Ed}=1200$ kN};
+\draw[<-,thick,blue!60!black] (-0.9,\H) -- (-0.1,\H);
+\draw[<-,thick,blue!60!black] (\W+0.9,\H) -- (\W+0.1,\H)
+  node[pos=0,right]{$1500$ kN};
+\node[left] at (0,\H/2) {poteau gauche};
+\node[left] at (\W-0.05,\H/2) {poteau droit};
+\node[below] at (\W/2,\H) {traverse};
+\draw[<->] (0,-0.9) -- node[below]{portée} (\W,-0.9);
+\begin{scope}[shift={(\W+4.4,\H/2+0.4)},scale=0.55]
+  \fill[black!70] (-1,1.5) rectangle (1,1.25);
+  \fill[black!70] (-1,-1.5) rectangle (1,-1.25);
+  \fill[black!70] (-0.08,-1.25) rectangle (0.08,1.25);
+  \node[align=center,font=\footnotesize] at (0,-2.6) {IPE 300, S355\\$A=5381$ mm$^2$};
+\end{scope}
+\end{tikzpicture}
+\caption{Le portique : deux poteaux et une traverse en IPE~300, S355, et un panneau de bardage.
+Les charges sont des valeurs de calcul illustratives pour des vérifications de section, et non le
+résultat d'un calcul du portique.}
+\label{fig:portal}
+\end{figure}
+
+Le portique de la figure~\ref{fig:portal} met les deux vues côte à côte, avec des données
+nominales citées par leur nom : l'aire d'un IPE~300 tirée des catalogues publics de profilés,
+$f_y=355$~N/mm$^2$ pour le S355 jusqu'à 40~mm (EN~10025-2~\cite{en10025}) et
+$E=210000$~N/mm$^2$ (EN~1993-1-1, \S3.2.6). Dans la vue BIM, le bardage est un élément comme les
+autres, marqué non structurel ;\footnote{\EP{79}{portalBim}.} dans la vue de calcul, seules les
+trois barres existent.\footnote{\EP{92}{portalAnalytical}.} Les dépendances sont satisfaites, donc
+les propriétés BIM proviennent de tables ;\footnote{\EP{121}{portalBim\_exists\_tables}.} les
+éléments structurels sont les barres, avec les mêmes
+propriétés ;\footnote{\EP{136}{portalAnalytical\_flatten\_eq}.} le bardage est la part que la
+conversion laisse tomber.\footnote{\EP{157}{portalBim\_not\_surjective\_structural}.}
+
+Avec $\gamma_{M0}=1{,}0$, la section résiste à
+$N_{c,Rd}=Af_y=5381\times355\ \mathrm{N}\approx1910$~kN. Un poteau passe donc la vérification en
+compression sous 1200~kN\footnote{\EP{170}{column\_compression\_passes}.} et y échoue sous
+2000~kN ;\footnote{\EP{178}{column\_compression\_fails}.} la traverse passe une vérification en
+traction sous 1500~kN.\footnote{\EP{194}{beam\_tension\_passes}.} Chaque vérification se transporte
+à l'élément BIM.\footnote{\EP{186}{column\_compression\_passes\_bim}, \EP{200}{beam\_tension\_passes\_bim}.}
+Il ne s'agit là que de vérifications de section. Un vrai poteau de ce portique serait dimensionné
+par le flambement par flexion (EN~1993-1-1, \S6.3), et la traverse d'un portique par la flexion ;
+ni l'un ni l'autre n'est modélisé, et les charges ne sont pas déduites de la géométrie du
+portique. L'exemple montre comment une vérification passe d'une vue à l'autre, et non que le
+portique est sûr.
+
+\emph{Rapport à la pratique.} Dans les outils actuels, la condition est d'ordinaire satisfaite
+par construction. IFC rattache matériaux et profilés aux éléments par des relations vers des
+définitions partagées, et les logiciels de calcul renvoient à une bibliothèque de nuances et de
+sections au lieu de recopier $f_y$ ou $A$ sur chaque barre, si bien que deux éléments de même
+nuance ne peuvent pas être en désaccord. La vérification de maquettes par règles, étudiée depuis
+Eastman et al.~\cite{eastman2009} et dont Solihin et Eastman ont classé les
+règles~\cite{solihin2015}, peut tester de telles règles de cohérence sur une maquette donnée ; elle
+a été appliquée aux codes de calcul des structures dans un environnement BIM~\cite{goh2024}, et
+les notions de l'EN~1990 et de l'EN~1991 ont été codées sous forme d'ontologie pour la
+vérification des projets~\cite{jedrzejewska2026}. La preuve de cette section est d'une autre
+nature : elle montre, pour toute maquette, que lorsque la règle passe, la vérification Eurocode
+donne le même verdict sur la maquette et sur le modèle de calcul. Elle a son utilité là où les
+attributs sont recopiés sur les éléments, comme dans une maquette exportée puis retouchée à la
+main, ou échangée entre des outils qui ne partagent pas de bibliothèque.
+
+\paragraph{Sur un fichier réel.} La même vérification s'exécute sur un export réel. Nous avons pris
+le modèle d'exemple que Dlubal Software publie, sous licence MIT, avec la bibliothèque cliente de
+son logiciel de calcul de structures RFEM~6~\cite{dlubal} : un fichier IFC4 de 39 barres et une
+surface. Un court script recopie ses matériaux, profilés et barres dans les preuves, épinglés par
+l'empreinte SHA-256 du fichier, de sorte que chaque énoncé ci-dessous est démontré sur ces
+données.\footnote{Le script est \texttt{scripts/ifc\_to\_lean.py} ; les données sont dans
+\texttt{Eurocode/Data/RfemDemo.lean}.} Chaque nom de profilé détermine l'aire de la section, et
+chaque nom de matériau le module d'Young, donc les tables des sections et des matériaux du modèle
+de calcul existent.\footnote{\RI{159}{profileFD\_data}, \RI{165}{gradeFD\_data},
+\RI{262}{bim\_exists\_tables}.} Le fichier compte 18 barres en acier S235 et 24 barres décrites
+comme des poteaux.\footnote{\RI{126}{count\_steel}, \RI{120}{count\_columns}.} Il présente aussi
+des lacunes qu'une vérification de calcul rencontrerait. Aucun matériau ne porte de limite
+d'élasticité, si bien que $f_y$ doit être lu dans le nom de la nuance, comme pour le
+portique.\footnote{\RI{218}{no\_yield\_strength}.} Et un profilé, le profilé en U
+\texttt{UU 150/75/125/8/6/12/0/0}, a sa largeur et son épaisseur d'aile écrites \texttt{nan},
+qui n'est pas un nombre ; la poutre en aluminium, barre~39,
+l'utilise.\footnote{\RI{190}{incomplete\_profiles}, \RI{198}{bars\_with\_incomplete\_profile}.}
+Un logiciel de calcul qui lit ce fichier n'a pas de section pour cette barre. Le fichier est un
+modèle de démonstration, pas un bâtiment, et le script qui le lit est hors de la preuve.
+
+Deux défaillances historiques montrent le genre d'erreur en jeu, une vérification menée sur des
+données qui ne décrivent plus l'ouvrage : le pont de Québec, dont le poids propre ne fut jamais
+révisé après l'allongement de sa portée~\cite{quebec1908}, et les passerelles du Hyatt Regency,
+dont les tiges de suspension furent modifiées pendant la construction~\cite{nbs1982}. Une preuve
+comme la nôtre n'aurait détecté aucune de ces deux erreurs de conception. Sa garantie est plus
+étroite : une fois qu'une valeur est attachée à un élément dans une vue, la vérification lit la
+même valeur dans l'autre.
+
+\section{Un flux de raffinerie}
+\label{sec:process}
+
+\paragraph{La nomenclature.} En génie des procédés, un flux est une nomenclature dont les lignes sont des constituants avec
+leurs fractions. Les unités d'alkylation des raffineries combinent l'isobutane avec des butènes
+pour former un octane ramifié destiné à l'essence ; avec le 1-butène et l'isooctane, la réaction
+s'écrit
+\[
+  \mathrm{i\text{-}C_4H_{10}} + \mathrm{C_4H_8} \longrightarrow \mathrm{C_8H_{18}},
+\]
+et la charge contient aussi du n-butane, qui ne réagit pas. Dans le procédé de Prescott et
+Lewis~\cite{texaco1980}, l'effluent du réacteur passe dans un déisobutaniseur dont l'isobutane de
+tête retourne au réacteur, puis dans un débutaniseur dont le n-butane de tête quitte l'unité et
+dont le produit de fond est l'alkylat (figure~\ref{fig:unit}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=stealth,
+  u/.style={draw=penHua,rounded corners,inner sep=4pt,fill=white,align=center,minimum height=1cm},
+  s/.style={->,penHua,thick}]
+\node[align=center] (feed) at (0,0) {charge\\i-C$_4$H$_{10}$, n-C$_4$H$_{10}$, C$_4$H$_8$};
+\node[u] (r) at (3.6,0) {réacteur\\(acide)};
+\node[u] (dib) at (6.9,0) {déiso-\\butaniseur};
+\node[u] (db) at (10.2,0) {débutaniseur};
+\node (nb) at (10.2,1.6) {sortie n-C$_4$H$_{10}$};
+\node (alk) at (12.9,0) {alkylat};
+\draw[s] (feed) -- (r);
+\draw[s] (r) -- (dib);
+\draw[s] (dib) -- node[above] {fond} (db);
+\draw[s] (db) -- (nb);
+\draw[s] (db) -- (alk);
+\draw[s] (dib.north) -- ++(0,0.8) -| node[pos=0.25,above] {recyclage i-C$_4$H$_{10}$} (r.north);
+\end{tikzpicture}
+\caption{Les étapes d'une unité d'alkylation, d'après~\cite{texaco1980}. Seul le réacteur change
+la composition ; le déisobutaniseur sépare les deux butanes, qui ont la même formule
+$\mathrm{C_4H_{10}}$.}
+\label{fig:unit}
+\end{figure}
+
+\paragraph{Les bilans se conservent.} La réaction équilibre le carbone et
+l'hydrogène,\footnote{\AK{95}{alkylation\_balanced}.} et un bilan par élément donne le bilan
+massique pour toutes masses atomiques, en échangeant les sommes dans
+$\sum_s \nu_s \sum_e n_{s,e}\, m_e$.\footnote{\AK{100}{mass\_balanced\_of\_balanced}, \AK{123}{alkylation\_mass\_balanced}.}
+Seul le réacteur change la composition, donc le bilan de l'unité est la somme de ceux de ses
+étapes, et le recyclage s'annule.\footnote{\AK{242}{flowsheet\_balanced}, \AK{268}{alkylation\_unit\_balanced}.}
+
+\paragraph{La clé.} Le critère est encore le théorème~\ref{th:norm}, avec la formule pour clé. La masse
+molaire ne dépend que de la formule, elle a donc une table indexée par la
+formule.\footnote{\AK{136}{exists\_formulaTable\_molarMass}.}
+
+\paragraph{Les échecs.} L'isobutane et le n-butane
+sont tous deux $\mathrm{C_4H_{10}}$,\footnote{\AK{132}{formula\_not\_injective}.} donc aucun
+attribut qui les distingue n'a de table indexée par la formule : ni le carbone tertiaire où se fait la réaction, ni le
+flux vers lequel le déisobutaniseur les envoie\footnote{\AK{145}{not\_exists\_formulaTable\_tertiary},
+\AK{277}{not\_exists\_formulaTable\_of\_ne}.} (figure~\ref{fig:alkylation}). Une nomenclature
+fusionnée par formule conserve le bilan mais ne suffit pas à conduire l'unité. Les simulateurs
+évitent cet écueil par construction : dans CAPE-OPEN, un composé a un identifiant propre, dont la
+formule et le numéro CAS sont des propriétés~\cite[\S7.5.2]{capeopen}. La perte réapparaît là où
+l'on regroupe des espèces, comme les fractions pétrolières en pseudo-constituants définis
+surtout par une température d'ébullition~\cite[p.~453]{plazas2012}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=stealth,
+  t/.style={draw=penHua,rounded corners,inner sep=3pt,fill=white,text=black}]
+\node[t] (bom) at (-0.6,0) {\begin{tabular}{@{}lll@{}}
+\multicolumn{3}{@{}l}{\textbf{charge}}\\
+constituant & formule & rôle\\\hline
+isobutane & C$_4$H$_{10}$ & réactif\\
+n-butane & C$_4$H$_{10}$ & inerte\\
+1-butène & C$_4$H$_8$ & réactif
+\end{tabular}};
+\node[t] (byc) at (7.6,1.3) {\begin{tabular}{@{}llll@{}}
+\multicolumn{4}{@{}l}{\textbf{clé : constituant}}\\
+constituant & formule & $M$ & C tertiaire\\\hline
+isobutane & C$_4$H$_{10}$ & 58,12 & oui\\
+n-butane & C$_4$H$_{10}$ & 58,12 & non\\
+1-butène & C$_4$H$_8$ & 56,11 & non
+\end{tabular}};
+\node[t] (byf) at (7.6,-1.5) {\begin{tabular}{@{}lll@{}}
+\multicolumn{3}{@{}l}{\textbf{clé : formule}}\\
+formule & $M$ & C tertiaire\\\hline
+C$_4$H$_{10}$ & 58,12 & \textcolor{red}{oui \emph{et} non}\\
+C$_4$H$_8$ & 56,11 & non
+\end{tabular}};
+\draw[->,penHua] ([yshift=4pt]bom.east) -- node[above,sloped,pos=0.45,text=black] {tous les attributs} (byc.west);
+\draw[->,penHua] ([yshift=-4pt]bom.east) -- node[below,sloped,pos=0.45,text=black] {$M$ seulement} (byf.west);
+\end{tikzpicture}
+\caption{La charge d'alkylation normalisée de deux façons. Avec le constituant pour clé, chaque
+attribut a une table. Avec la formule pour clé, la masse molaire $M$ (g/mol), qui ne dépend que
+d'elle, en a encore une ; le carbone tertiaire n'en a pas, car les deux butanes partagent
+$\mathrm{C_4H_{10}}$.}
+\label{fig:alkylation}
+\end{figure}
+
+\paragraph{Les échecs en cinétique.} Dans le réacteur, les concentrations suivent $c' = \nu\, r(c)$, avec
+$r = k\,[\mathrm{i\text{-}C_4H_{10}}][\mathrm{C_4H_8}]$ par action de masse. Regrouper des
+espèces donne un modèle exact des groupes, les systèmes exactement agrégeables de Wei
+et Kuo~\cite{weikuo1969}, exactement quand deux états ayant les mêmes groupes ont la même vitesse
+de groupe : la dépendance fonctionnelle sur un champ de
+vecteurs.\footnote{\AK{196}{exists\_lumped\_iff} ; pour une agrégation linéaire, les solutions
+sont envoyées sur des solutions, \AK{206}{hasDerivAt\_lumped}.} L'agrégation par formule y
+échoue : une charge d'isobutane et de butène réagit, la même avec du n-butane à la
+place ne réagit pas, et les deux ont les mêmes groupes.\footnote{\AK{223}{not\_exists\_lumped\_byFormula}.} L'annexe~\ref{app:linear} donne le
+cas linéaire.
+
+\paragraph{Sur un fichier.} La charge de la figure~\ref{fig:alkylation} est dans le dépôt sous forme de table CSV.
+C'est une charge d'école, et non un relevé d'usine. Le script de la section~\ref{sec:tool} y trouve que le bilan
+passe et que la formule ne détermine pas le constituant.
+
+\section{Nomenclatures logicielles}
+\label{sec:data}
+
+\paragraph{La nomenclature.} Le règlement européen sur la cyberrésilience (Cyber Resilience Act) exige une nomenclature
+logicielle dans un format lisible par machine, couvrant au moins les dépendances de premier
+niveau (annexe~I, partie~II, point~1~\cite{cra2024}). Deux formats sont en usage,
+SPDX~\cite{spdx} et CycloneDX~\cite{cyclonedx}, et ils forment une autre paire de vues du même
+objet. Chacun est modélisé avec quelques champs : les paquets SPDX avec nom, version,
+fournisseur, URL de paquet et dépendances,\footnote{\SB{45}{SpdxDoc}.} les composants CycloneDX
+avec les mêmes champs plus des services.\footnote{\SB{60}{CdxDoc}.} 
+\paragraph{Les échecs entre les deux formats.} Traduire de SPDX vers
+CycloneDX puis revenir donne l'identité ;\footnote{\SB{87}{SpdxDoc.toCdx\_toSpdx}.} dans l'autre
+sens, un document issu de SPDX ne liste aucun
+service,\footnote{\SB{94}{CdxDoc.isEmpty\_svc\_of\_eq\_toCdx}.} et l'oubli des services n'est pas
+injectif.\footnote{\SB{106}{CdxDoc.toSpdx\_not\_injective}.} Une conversion de CycloneDX vers SPDX
+perd donc les services, et doit le dire.
+
+\paragraph{La clé.} L'URL de paquet est la clé. Les attributs des paquets proviennent d'une table des composants
+indexée injectivement par URL de paquet exactement quand l'URL de paquet détermine le nom, la
+version et le fournisseur ;\footnote{\SB{113}{SpdxDoc.PurlFD}, \SB{120}{SpdxDoc.exists\_componentTable\_iff}.}
+la preuve instancie le théorème~\ref{th:norm}. Quand certains fournisseurs sont inconnus
+(\texttt{NOASSERTION}, lu comme \texttt{none}), le critère devient une condition de
+fusion.\footnote{\RQ{110}{exists\_mergedTable\_iff}.} Comme à la section~\ref{sec:eurocode}, le
+théorème fournit une vérification à exécuter sur des documents réels.
+
+\paragraph{Sur des fichiers réels.} Nous avons produit des documents SPDX et CycloneDX avec Syft pour deux artefacts publics, puis nous
+les avons recopiés dans les preuves avec un court script ;\footnote{\texttt{scripts/sbom\_to\_lean.py}.}
+les comparaisons ci-dessous sont démontrées sur ces données. Pour le paquet Python
+\texttt{requests}~2.34.2, l'environnement contient six paquets ; les deux formats listent les
+mêmes URL de paquet\footnote{\RD{202}{Requests.purlSet\_eq}.} et les quatre mêmes arêtes de
+dépendance,\footnote{\RD{207}{Requests.edgeSet\_eq}.} et la dépendance est
+satisfaite.\footnote{\RQ{82}{requestsDoc\_purlFD}.} L'image nginx~1.27.3 (arm64, épinglée par son
+condensat) donne 400 arêtes de dépendance, identiques dans les deux
+formats.\footnote{\RD{306}{Nginx.edgeSet\_eq}, \RD{348}{Nginx.card\_edgeSet}.} SPDX liste 151 URL
+de paquet et CycloneDX 150 :\footnote{\RD{340}{Nginx.card\_spdx\_purlSet}, \RD{344}{Nginx.card\_cdx\_purlSet}.}
+celle en plus est l'image elle-même, que CycloneDX garde dans ses métadonnées sans URL de
+paquet.\footnote{\RD{294}{Nginx.purlSet\_spdx\_eq}, \RD{299}{Nginx.imagePurl\_not\_mem}.} Des 150
+autres, 149 sont des paquets Debian et une vient de Maven. Le seul écart trouvé concerne la
+couverture : \texttt{requests} établit ses connexions HTTPS avec OpenSSL par l'intermédiaire du
+module \texttt{ssl} de Python, et aucun paquet de ce nom n'apparaît dans sa
+nomenclature.\footnote{\RQ{92}{requestsDoc\_not\_covers\_openssl}.} Les énoncés démontrés portent
+sur les documents tels que transcrits : le script qui lit les fichiers JSON, et l'exécution de
+Syft qui les a produits, sont hors de la preuve.
+
+\paragraph{Les échecs entre deux outils.} Nous avons lancé Trivy~0.77.0 sur la même image, épinglée par le même
+condensat, et recopié ses documents dans les preuves de la même façon. Trivy est cohérent avec
+lui-même : son fichier SPDX liste les URL de paquet de son fichier CycloneDX plus celle de
+l'image, les deux fichiers ont les mêmes 320 arêtes de
+dépendance,\footnote{\TP{71}{NginxTrivy.purlSet\_spdx\_eq}, \TP{80}{NginxTrivy.edgeSet\_eq}.} et
+la dépendance URL de paquet $\to$ (nom, version) est satisfaite dans
+chacun.\footnote{\TP{90}{NginxTrivy.cdxDoc\_purlFD}.} Entre les deux outils, l'URL de paquet n'est
+pas une clé commune. Seules 32 des 149 URL de paquet de Trivy sont, en tant que chaînes de caractères, des URL
+de paquet du document de Syft :\footnote{\TP{154}{ToolPair.card\_samePurl}.} Syft ajoute le
+paquet source comme qualificatif, et pour les 17 paquets Debian dont la version porte une époque,
+Syft écrit l'époque dans la version et Trivy dans un qualificatif
+(\texttt{bsdutils@1:2.38.1-5+deb12u3} contre \texttt{bsdutils@2.38.1-5+deb12u3?epoch=1}, encodé
+en pourcentage).\footnote{\TP{161}{ToolPair.syft\_bsdutils}, \TP{168}{ToolPair.trivy\_bsdutils}.}
+Le nom et la version forment une clé commune : les 149 couples de Trivy figurent parmi les 150 de
+Syft, Syft ajoutant le \texttt{libintl} de Maven,\footnote{\TP{142}{ToolPair.trivyNv\_mem\_syftNv},
+\TP{145}{ToolPair.syftNv\_mem\_trivyNv\_or}.} et, lues sur cette clé, chacune des 320 arêtes de
+Trivy est une arête de Syft, tandis que 80 des 400 arêtes de Syft ne sont pas chez
+Trivy.\footnote{\TP{178}{ToolPair.trivyNvEdges\_mem}, \TP{184}{ToolPair.card\_syftOnly}.}
+
+Les métadonnées de paquets de Syft, que les données transcrites ne contiennent pas, montrent que ces
+80 arêtes se répartissent en 74 \texttt{Pre-Depends} Debian et 6 dépendances qui passent par un
+paquet virtuel (les quatre modules nginx sur \texttt{nginx} via \texttt{nginx-r1.27.3},
+\texttt{nginx} sur \texttt{sysvinit-utils} via \texttt{lsb-base}, \texttt{base-files} sur
+\texttt{mawk} via \texttt{awk}). Trivy accroche aussi ses 41 paquets de premier niveau à un
+composant \og système d'exploitation\fg{} sans URL de paquet ; ces arêtes sont écartées de la
+comparaison, mais comptées. Une nomenclature est une traduction de la base de paquets de l'image, et les deux outils
+font des choix différents sur la clé et sur les relations qui comptent comme des dépendances.
+
+Les deux formats portent aussi des déclarations sur les vulnérabilités. L'annexe~\ref{app:vex} leur pose la même
+question, avec un bulletin réel de nginx.
+
+\section{Des théorèmes à une vérification}
+\label{sec:tool}
+
+Un ingénieur n'écrit pas de preuves ; l'article lui donne une vérification, à lancer avant toute
+conversion. Le script
+\href{\repo/blob/\leancommit/scripts/fdcheck.py}{\texttt{fdcheck}}
+du dépôt l'exécute sur des fichiers réels, avec la seule bibliothèque standard de Python. Sur une
+maquette IFC, il vérifie que le nom de profilé détermine la section et le nom de matériau les
+propriétés du matériau, que chaque barre est engendrée par balayage du profil de son matériau,
+que les profilés utilisés ont toutes leurs dimensions et que les matériaux indiquent une
+résistance ; sur un document SPDX et un document CycloneDX du même artefact, que l'URL de paquet
+détermine le nom et la version dans chacun, et quelles URL de paquet et quelles arêtes de
+dépendance un seul des deux liste ; sur une table quelconque, une dépendance fonctionnelle
+désignée par ses colonnes. Chaque échec liste les lignes fautives et nomme le théorème qui
+justifie la vérification, et le code de sortie peut arrêter une chaîne d'intégration. Sur le
+modèle de Dlubal de la section~\ref{sec:eurocode}, il signale le profilé \texttt{UU} privé de deux
+de ses dimensions, utilisé par la barre~39, et les quatre matériaux sans résistance ; sur les
+deux nomenclatures de \texttt{requests}, toutes les vérifications passent. Sur une nomenclature
+CSV munie d'une colonne \texttt{formula}, \texttt{-{}-balance} additionne les atomes de chaque
+élément pondérés par les coefficients st\oe{}chiométriques ; sur la charge d'alkylation du dépôt, le
+bilan passe et la dépendance \texttt{formula}~$\to$~\texttt{component} échoue, comme le disent les
+théorèmes de la section~\ref{sec:process}.
+
+\emph{Un corpus.} Un modèle et un paquet disent peu de chose des fichiers que les ingénieurs
+échangent ; nous avons donc lancé les mêmes vérifications sur des fichiers publics
+(table~\ref{tab:corpus}). Le script
+\href{\repo/blob/\leancommit/scripts/corpus.py}{\texttt{corpus.py}}
+les télécharge à nouveau depuis les dépôts, commits et condensats d'images listés dans
+\texttt{data/corpus}, et relance chaque vérification ; les fichiers eux-mêmes ne sont pas
+redistribués. Pour les modèles IFC, une barre sans jeu de profilés prend le profilé que balaie sa
+géométrie, à travers les représentations partagées quand l'exportateur en utilise, et son
+matériau directement associé.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabular}{@{}lrrrp{6.2cm}@{}}
+\hline
+Source & fichiers & avec barres & barres & vérifications en échec (fichiers)\\
+\hline
+Scènes buildingSMART & 35 & 10 & 118 & sans profilé (10), sans résistance (9)\\
+Exemples IFC4 & 8 & 8 & 41 & sans résistance (8)\\
+Autres modèles & 7 & 7 & 486 & sans profilé (4), sans résistance (7), profilé sans nom (2), DF du
+profilé (1), dimension (1)\\
+Paires de SBOM (Syft) & 20 & & & image seulement dans SPDX (20)\\
+\hline
+\end{tabular}
+\caption{Les vérifications de \texttt{fdcheck} sur des fichiers publics : les scènes de
+certification de buildingSMART, les exemples de la spécification IFC4, sept autres modèles (dont
+celui de Dlubal), et les nomenclatures SPDX et CycloneDX de 20 images de conteneurs. \og Sans
+profilé\fg{} : barres sans jeu de profilés ni corps balayé ; \og sans résistance\fg{} : matériaux
+utilisés sans propriété de résistance.}
+\label{tab:corpus}
+\end{table}
+
+Trois constats ressortent. D'abord, les barres ne portent un jeu de profilés que dans les
+exemples de la spécification et dans quatre des autres modèles ; les scènes de certification et
+les exports de Revit les décrivent par une géométrie tessellée ou par leurs frontières, et dans 14
+des 25 fichiers avec barres certaines barres ne fournissent aucun profilé qui puisse indexer une
+table des sections, si bien qu'une traduction vers le calcul doit reconstituer les sections avant
+de pouvoir appliquer la moindre vérification. Ensuite, aucun matériau d'aucun fichier n'indique
+de résistance : 24 des 25 fichiers échouent à cette vérification, le dernier n'ayant aucun
+matériau, donc le côté calcul ajoute toujours la nuance. Enfin, la dépendance fonctionnelle
+elle-même échoue une fois, dans une maison d'exemple où le nom \texttt{30mm\_Square} désigne un
+rectangle sur 13 barres et un contour quelconque sur 5 ; normaliser ce fichier en une table des
+profilés obligerait à choisir entre les deux ; il faudrait corriger au moins 5~barres
+sur~18.\footnote{\AP{119}{defect\_thirteen\_five}.} Les 20 paires de nomenclatures, d'\texttt{alpine} à
+\texttt{traefik} et de 1 à 349 composants, se comportent toutes comme la paire \texttt{nginx} de
+la section~\ref{sec:data} : les deux dépendances fonctionnelles sont satisfaites, les arêtes de
+dépendance concordent, et l'image elle-même est la seule URL de paquet listée uniquement dans
+SPDX.
+
+L'ingénieur lance la vérification, et les preuves garantissent une fois pour toutes que c'est la
+bonne : quand elle passe, le modèle converti porte la même information, et des vérifications
+comme la résistance de section de l'Eurocode donnent le même verdict des deux côtés ; quand elle
+échoue, aucune conversion ne peut être correcte. Le script lui-même est hors des preuves, comme
+les analyseurs de fichiers : les théorèmes disent que la vérification est la bonne, pas que le
+script l'exécute correctement. Ils ne peuvent pas non plus garantir que le codage est fidèle à la
+norme : les codages d'IFC, de SPDX et de CycloneDX utilisés ici couvrent chacun quelques
+attributs, choisis à la main, et les charges du portique sont illustratives.
+
+\section{Discussion et limites}
+\label{sec:discussion}
+
+Les applications sont élémentaires du point de vue mathématique. Toutes utilisent le
+théorème~\ref{th:norm}, lu sur une nouvelle paire de vues, avec de l'arithmétique, une analyse de
+cas finie, une dérivée ou de l'algèbre linéaire. Le théorème lui-même est la propriété universelle
+d'un quotient : une application se factorise par une autre exactement quand elle est constante
+sur les fibres de celle-ci. La formalisation apporte une chose : chaque hypothèse d'un codage y
+est énoncée explicitement, qu'il s'agisse des services que SPDX laisse tomber, du bardage sans
+barre de calcul, d'une traduction des états VEX qu'aucune des deux normes ne fixe ou des isomères
+confondus sous une même formule. On peut alors discuter chacune de ces hypothèses, et la vérifier
+de nouveau quand une norme change.
+
+\emph{Travaux voisins.} La question a été posée pour les nomenclatures de cycle de vie par Paviot,
+Fortineau et Lamouri~\cite{paviot2026}. La migration fonctorielle de données~\cite{spivak2012} et
+l'intégration algébrique de données~\cite{schultz2017} donnent un traitement catégorique de la
+traduction de schémas en général. Du côté de l'ingénierie, la vérification de maquettes par
+règles~\cite{eastman2009,solihin2015} et son automatisation récente~\cite{goh2024} confrontent une
+maquette à un code de calcul ; la vérification proposée ici porte sur la conversion entre deux
+modèles, avant l'application de tout code.
+
+\emph{Autres formalisations.} Armstrong, Nakamura et Rudnicki~\cite{mizar2002} ont formalisé en Mizar,
+en 2002, la totalité de l'article d'Armstrong de 1974. En Coq, Malecha et al.~\cite{malecha2010} ont
+vérifié un petit système de bases de données ; Benzaken, Contejean et
+Dumbrava~\cite{benzaken2014} ont formalisé le modèle relationnel avec ses requêtes, démontré que les
+règles d'Armstrong sont correctes et complètes, et démontré la correction du \emph{chase}, une
+procédure qui infère des dépendances plus générales ; la thèse de Dumbrava~\cite{dumbrava2016} y
+ajoute les règles des dépendances multivaluées et en démontre la correction, la complétude n'étant
+démontrée que pour les dépendances fonctionnelles. Ces bibliothèques vont beaucoup plus
+loin que la nôtre sur les requêtes. Notre preuve du théorème d'Armstrong suit la même idée que la
+leur, une table de deux lignes qui coïncident exactement sur $X^+$ ; elle ne suppose pas que les
+colonnes sont en nombre fini, contrairement à la preuve en Coq. En Lean, le dépôt
+lithoglyph~\cite{lithoglyph} démontre le théorème de Heath pour des tables dont les colonnes sont
+nommées par des chaînes de caractères, et définit les formes normales. Nous n'avons trouvé, dans aucun
+de ces systèmes, de formalisation de la décomposition en forme normale de Boyce--Codd avec sa preuve,
+ni du théorème de complétude de Beeri, Fagin et Howard, mais notre recherche n'est pas exhaustive. Aucun de ces travaux n'applique la théorie à des données
+d'ingénierie.
+
+\emph{Coût.} Écrire les preuves demande de connaître Lean et Mathlib. Les preuves des applications
+sont courtes, parce qu'elles réutilisent un même théorème.
+
+\emph{Perspectives.} La déclaration des performances des produits de construction (règlement (UE)
+n\textsuperscript{o}~305/2011, annexe~III~\cite{cpr2011}) joue pour les composants le rôle qu'une
+preuve de composant joue pour le logiciel, et le portique appelle les vérifications d'éléments qui
+manquent (flambement, flexion, actions combinées). Gibson~\cite{gibson2026} modélise la cohérence
+entre vues multiples en ingénierie système par une condition de faisceau vérifiée en Lean, et les
+graphes de liaisons (\emph{bond graphs}) ont été formalisés en HOL Light~\cite{qasim2022} et dans
+lean-pool~\cite{leanpool} ; ce sont deux cadres naturels pour poser la même question de
+transfert. Un bilan énergétique du flux de raffinerie de la section~\ref{sec:process} demanderait
+des enthalpies et des potentiels chimiques, qui ne sont pas formalisés ici.
+
+\section{Conclusion}
+
+La condition qui rend interchangeables deux vues des mêmes données s'énonce en une phrase et se
+démontre une fois pour toutes, pour toutes les données : c'est une dépendance fonctionnelle. Elle
+régit l'échange entre une maquette numérique et un modèle de calcul de structure, entre une
+nomenclature indexée par constituant et une nomenclature indexée par formule, et entre deux
+formats de nomenclatures logicielles. Un assistant de preuve rend explicites et vérifiables cette
+condition et chaque hypothèse du codage, et un court script exécute la vérification sur des
+fichiers réels.
+
+\paragraph{Disponibilité du code.} Les sources Lean, le script \texttt{fdcheck} et ses tests sont
+disponibles à l'adresse \url{https://github.com/Commutator-IO/FunctionalDependency}, sous licence
+Apache~2.0.
+
+\paragraph{Déclaration d'usage de l'IA générative.} Pendant la préparation de ce travail, l'auteur
+a utilisé Claude (Anthropic) pour écrire du code Lean et rédiger des parties du texte. Après
+l'usage de cet outil, l'auteur a relu et modifié le contenu autant que nécessaire, a vérifié
+chaque preuve avec le noyau de Lean, et assume l'entière responsabilité du contenu de la
+publication.
+
+\appendix
+
+\section{Pour aller plus loin : la théorie des dépendances}
+\label{app:theory}
+
+La vérification de la section~\ref{sec:fd} traite une dépendance à la fois. Cette annexe donne les résultats
+classiques pour plusieurs : la condition exacte d'un découpage, les règles qui dérivent des dépendances à
+partir d'autres, et les algorithmes. Tout est démontré en Lean.
+
+\subsection{La condition exacte d'un découpage}
+
+La dépendance du théorème de Heath (théorème~\ref{th:heath})
 est suffisante mais pas nécessaire : la table pleine sur $\{\ast\}\times\{0,1\}\times\{0,1\}$ est
 la jointure de ses projections, bien que $A$ ne détermine pas $B$.\footnote{\BA{166}{join\_proj\_univ},
 \BA{173}{not\_fd\_univ}.} La condition exacte a été trouvée par Fagin~\cite{fagin1977}. La
@@ -275,8 +827,8 @@ multivaluée appliquée à ces deux lignes donne $(a,b,c)$.
 
 Une dépendance fonctionnelle est multivaluée,\footnote{\BA{181}{mvd\_of\_fd}.} si bien que le
 théorème de Heath est un cas particulier ; la table pleine ci-dessus satisfait
-$A\twoheadrightarrow B$ sans satisfaire $A\to B$.\footnote{\BA{199}{mvd\_univ}.} Les applications
-qui suivent utilisent la dépendance fonctionnelle, car dans chacune c'est elle que les données
+$A\twoheadrightarrow B$ sans satisfaire $A\to B$.\footnote{\BA{199}{mvd\_univ}.} Les trois
+nomenclatures utilisent la dépendance fonctionnelle, car dans chacune c'est elle que les données
 doivent de toute façon satisfaire.
 
 \subsection{Plusieurs dépendances à la fois : les règles d'Armstrong}
@@ -383,7 +935,7 @@ dérive.\footnote{\MV{405}{entails\_of\_satisfies}.}
 
 Quand $D$ ne contient que des dépendances fonctionnelles, les règles supplémentaires n'en donnent
 aucune nouvelle qui soit fonctionnelle : les trois d'Armstrong les dérivent
-toutes.\footnote{\MV{418}{entails\_functional\_iff\_derives}.} C'est le cas des applications qui suivent,
+toutes.\footnote{\MV{418}{entails\_functional\_iff\_derives}.} C'est le cas des trois nomenclatures,
 où le théorème~\ref{th:bfh} ne sert pas.
 
 \subsection{Calculer, découper, réparer, mettre à jour}
@@ -422,7 +974,7 @@ sur tout ce que $X$ détermine ; $v$ coïncide alors avec $t$ sur la première p
 La correction de la procédure est démontrée, mais on ne peut pas l'exécuter telle quelle : elle suppose
 qu'un $X$ fautif est choisi dès qu'il en existe un, sans dire comment le trouver. Lean
 décide en revanche si un ensemble de colonnes donné est en forme normale, en calculant la clôture de
-chacun de ses sous-ensembles, au prix d'un temps exponentiel. La section~\ref{sec:eurocode} suit la
+chacun de ses sous-ensembles, au prix d'un temps exponentiel. La section~\ref{app:steel} suit la
 procédure à la main sur une table de six colonnes, et chaque étape y est vérifiée de cette façon.
 
 Le théorème ne dit rien des dépendances de $F$ à cheval sur deux parties : les vérifier peut obliger
@@ -441,125 +993,10 @@ toutes les lignes qui renvoient à cette clé, et la dépendance reste satisfait
 changer la valeur sur une seule ligne rompt la dépendance dès qu'une autre ligne a la même
 clé.\footnote{\UP{27}{holds\_update\_entry}, \UP{39}{not\_holds\_update\_row}.}
 
-\subsection{La même question dans trois langages}
+\subsection{Exemple : pourquoi un modèle de calcul a trois tables}
+\label{app:steel}
 
-Rien de ce qui précède n'utilise autre chose que des ensembles et des fonctions ; on peut donc
-poser la question dans le langage que le lecteur pratique déjà.
-
-\emph{Ensembles.} Une colonne $Y$ est une fonction d'une colonne $X$ exactement quand $Y$ est
-constante sur chaque fibre $X^{-1}(x)$ ; elle se factorise alors par l'image de $X$, et la table
-séparée du théorème~\ref{th:norm} est cette image. C'est la propriété universelle du quotient de
-$R$ par la relation d'équivalence \og même valeur de $X$\fg{}.
-
-\emph{Bases de données relationnelles.} Le théorème~\ref{th:heath} fonde les formes normales de la
-conception des bases de données~\cite{codd1970} : en forme normale de Boyce--Codd, toute
-dépendance fonctionnelle non triviale a une clé à sa gauche (la troisième forme normale relâche
-un peu cette condition), de sorte que chaque fait est stocké une seule fois et qu'une mise à jour
-ne peut pas mettre deux copies en désaccord. Le théorème~\ref{th:bcnf} atteint cette forme par
-découpages successifs.
-
-\emph{Algorithmes.} Savoir si $X\to Y$ est satisfaite dans une table finie est décidable. La
-définition donne un test quadratique, qui compare toutes les paires de lignes, que Lean exécute et
-dont il démontre la correction :\footnote{\BA{108}{check}, \BA{111}{check\_iff}.} sur les lignes
-$(355,7850)$, $(355,7850)$, $(235,7850)$ il répond vrai, et sur $(355,7850)$, $(355,7800)$ faux.
-En pratique on regroupe les lignes par valeur de $X$, au moyen d'un tri ou d'une table de hachage,
-et l'on cherche un groupe qui porte deux valeurs de $Y$ ; cela prend un temps $O(n\log n)$, ou
-$O(n)$ en moyenne, et c'est ce que fait le script de la section~\ref{sec:tool}. Lean démontre aussi que trier les lignes et
-comparer seulement les voisines donne la même réponse que comparer toutes les
-paires ;\footnote{\FC{79}{checkFast\_eq\_check}.} les temps de calcul ne sont pas formalisés. Les groupes fautifs
-sont exactement les lignes qu'un utilisateur doit corriger.
-
-\subsection{L'apport des théorèmes pour l'ingénieur}
-
-Le théorème~\ref{th:norm} transforme une conversion en vérification. Avant de construire une table
-des sections à partir des poutres, on vérifie profilé~$\to$~aire ; avant de construire une table
-des composants à partir d'une nomenclature, on vérifie que l'URL de paquet détermine le nom et la
-version. Si la vérification passe, les tables existent et sont uniques, et les rejoindre redonne
-les données d'origine. Si elle échoue, aucun convertisseur ne peut être correct : les lignes
-fautives montrent ce qu'il faut corriger dans la source. Les trois sections qui suivent lisent les
-théorèmes dans trois cadres, chacun avec son codage et ses hypothèses ; la
-table~\ref{tab:summary} les récapitule.
-
-\begin{table}[ht]
-\centering\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{6.4cm}@{}}
-\toprule
-Cadre & Clé & Attributs déterminés & Échecs\\
-\midrule
-Éléments en acier, BIM $\to$ calcul (section~\ref{sec:eurocode}) & nuance ; profilé & $f_y$, $E$ ;
-aire $A$ & Deux éléments de même nuance avec des $f_y$ différents : pas de table des matériaux.
-Les éléments non structurels n'ont pas de barre. Dans un fichier IFC réel : aucune limite
-d'élasticité, et un profilé auquel manquent deux dimensions.\\
-\addlinespace
-Flux de raffinerie (section~\ref{sec:process}) & formule brute & masse molaire & L'isobutane et le
-n-butane partagent $\mathrm{C_4H_{10}}$ : aucune table indexée par la formule ne peut dire lequel
-réagit, et agréger la cinétique par formule n'est pas exact.\\
-\addlinespace
-Nomenclatures logicielles, SPDX $\leftrightarrow$ CycloneDX (section~\ref{sec:data}) & URL de
-paquet & nom, version, fournisseur & Les services se perdent de CycloneDX vers SPDX. Entre deux
-outils, l'URL de paquet n'est pas une clé commune (32 sur 149 concordent). Des états VEX
-fusionnent à la traduction.\\
-\addlinespace
-Fichiers publics (section~\ref{sec:tool}) & nom du profilé & section & Échoue dans un seul des
-25 fichiers IFC avec barres (\texttt{30mm\_Square}) ; 14 d'entre eux laissent des barres sans
-profilé, 24 sans résistance.\\
-\bottomrule
-\end{tabular}
-\caption{Les trois applications et le corpus : la clé, les attributs qu'elle doit déterminer, et
-les échecs.}
-\label{tab:summary}
-\end{table}
-
-\section{Un portique en acier : maquette numérique et calcul de structure}
-\label{sec:eurocode}
-
-C'est l'exemple de l'introduction. Une maquette numérique, échangée au format IFC~\cite{ifc},
-contient des éléments physiques, chacun portant un nom de profilé, un nom de nuance d'acier, un
-indicateur disant s'il est structurel, et les propriétés de section et de matériau inscrites sur
-l'élément. Un logiciel de calcul de structures contient des barres qui renvoient à une table des
-sections et à une table des matériaux. Deux dépendances fonctionnelles sont en jeu : la nuance
-détermine la limite d'élasticité $f_y$ et le module d'élasticité $E$, et le profilé détermine
-l'aire de la section $A$ (figure~\ref{fig:bim}).
-
-\begin{figure}[ht]
-\centering
-\begin{tikzpicture}[font=\small,
-  box/.style={draw,rounded corners,align=left,inner sep=5pt},
-  tab/.style={draw,align=left,inner sep=4pt,fill=black!3}]
-\node[box] (bim) at (0,0) {\textbf{vue BIM} (IFC)\\[2pt]
-  \begin{tabular}{@{}lllll@{}}
-  élément & profilé & nuance & $A$ & struct.\\\hline
-  poteau gauche & IPE 300 & S355 & 5381 & oui\\
-  poteau droit & IPE 300 & S355 & 5381 & oui\\
-  traverse & IPE 300 & S355 & 5381 & oui\\
-  bardage & panneau & -- & -- & \textbf{non}
-  \end{tabular}};
-\node[box] (bars) at (-3,-3.0) {\textbf{vue de calcul}\\barres : poteau gauche,\\poteau droit, traverse};
-\node[tab,anchor=west] (sec) at (0.6,-2.4) {\textbf{sections}\quad IPE 300 : $A=5381$ mm$^2$};
-\node[tab,anchor=west] (mat) at (0.6,-3.6) {\textbf{matériaux}\quad S355 : $f_y=355$, $E=210000$ N/mm$^2$};
-\draw[->] (bars.east) -- (sec.west);
-\draw[->] (bars.east) -- (mat.west);
-\draw[->,thick,penHua] (bars.north) -- node[right]{aplatir} (bars.north |- bim.south);
-\end{tikzpicture}
-\caption{Les deux vues du portique. L'aplatissement inscrit les valeurs des tables sur chaque
-barre ; les deux dépendances fonctionnelles (nuance $\to f_y,E$ ; profilé $\to A$) reconstituent
-les tables à partir des éléments. Le panneau de bardage n'a pas de barre.}
-\label{fig:bim}
-\end{figure}
-
-Aplatir un modèle de calcul donne une maquette qui satisfait les deux
-dépendances.\footnote{\EB{111}{AnalyticalModel.gradeFD\_flatten}, \EB{116}{AnalyticalModel.profileFD\_flatten}.}
-Réciproquement, les propriétés des éléments proviennent d'une table des sections et d'une table
-des matériaux, indexées injectivement par nom et dont chaque entrée sert, exactement quand le nom
-de nuance détermine $f_y$ et $E$ et que le nom de profilé détermine
-$A$ :\footnote{\EB{122}{BimModel.exists\_tables\_iff}.} c'est le théorème~\ref{th:norm}, appliqué
-deux fois. Les éléments marqués non structurels, une cloison ou un panneau de façade, n'ont pas
-d'homologue dans le modèle de calcul, si bien que les éléments structurels ne recouvrent pas la
-maquette.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} C'est l'exigence que chaque
-ligne serve, mise en défaut entre les deux modèles : une conversion vers le calcul laisse tomber
-le bardage, et doit le dire.
-
-\emph{Pourquoi trois tables.} La théorie de la section~\ref{sec:fd} redonne aussi l'organisation du
+La théorie redonne aussi l'organisation du
 modèle de calcul. Écrivons les éléments dans une seule table à plat de six colonnes : barre, profilé,
 nuance, $A$, $f_y$, $E$. Trois dépendances sont satisfaites : barre $\to$ (profilé, nuance),
 profilé $\to A$ et nuance $\to (f_y,E)$. La clôture de la barre contient les six colonnes, donc la
@@ -580,224 +1017,27 @@ dépendance. La changer sur une seule poutre de la maquette, alors qu'une autre 
 valeur, rompt la dépendance, et la table des matériaux ne peut plus être
 construite.\footnote{\FT{168}{AnalyticalModel.gradeFD\_flatten\_setFy}, \FT{177}{BimModel.not\_gradeFD\_setFy}.}
 
-Du côté du calcul, le format de vérification des Eurocodes est un énoncé qui porte sur les attributs : la
-valeur de calcul de l'effet d'une action ne dépasse pas la résistance de calcul,
-$E_d\le R_d$.\footnote{EN~1990, \S6.4~\cite{en1990} ; \ES{44}{UlsHolds}.} Pour un élément en acier
-tendu, la résistance plastique de calcul de la section brute est
-$N_{t,Rd}=Af_y/\gamma_{M0}$,\footnote{EN~1993-1-1, \S6.2.3~\cite{en1993} ; \ES{55}{TensionCheck}.}
-et pour la compression d'une section de classe 1 à 3 l'expression est la
-même.\footnote{\S6.2.4 ; \ES{52}{compressionResistance}.} Le coefficient partiel $\gamma_{M0}$ est
-un paramètre, que les annexes nationales peuvent fixer. La vérification survit à
-l'aplatissement : la vérification d'une barre et celle du même élément dans le modèle aplati sont
-le même énoncé,\footnote{\ES{93}{bimTensionCheck\_flatten}.} et, sous les deux dépendances, la
-vérification d'un élément ne dépend que du nom de son profilé et de celui de sa
-nuance.\footnote{\ES{99}{BimModel.bimTensionCheck\_congr}.}
+\subsection{La même question pour les mathématiques et pour les bases de données}
 
-\begin{figure}[ht]
-\centering
-\begin{tikzpicture}[font=\small,>=stealth]
-\def\W{6}\def\H{4}
-\fill[black!6] (\W,0.3) rectangle (\W+0.35,\H-0.3);
-\draw[black!45,dashed] (\W,0.3) rectangle (\W+0.35,\H-0.3);
-\node[black!55,align=left,anchor=west] at (\W+0.45,1.0) {bardage\\(non structurel)};
-\draw[line width=2.2pt] (0,0) -- (0,\H) -- (\W,\H) -- (\W,0);
-\foreach \x in {0,\W} {
-  \draw (\x-0.35,-0.3) -- (\x,0) -- (\x+0.35,-0.3) -- cycle;
-  \draw (\x-0.5,-0.3) -- (\x+0.5,-0.3);
-  \foreach \t in {-0.45,-0.25,...,0.45} \draw (\x+\t,-0.3) -- (\x+\t-0.12,-0.45);
-}
-\draw[->,very thick,red!70!black] (0,\H+1.2) -- (0,\H+0.08)
-  node[pos=0,above]{$N_{Ed}=1200$ kN};
-\draw[<-,thick,blue!60!black] (-0.9,\H) -- (-0.1,\H);
-\draw[<-,thick,blue!60!black] (\W+0.9,\H) -- (\W+0.1,\H)
-  node[pos=0,right]{$1500$ kN};
-\node[left] at (0,\H/2) {poteau gauche};
-\node[left] at (\W-0.05,\H/2) {poteau droit};
-\node[below] at (\W/2,\H) {traverse};
-\draw[<->] (0,-0.9) -- node[below]{portée} (\W,-0.9);
-\begin{scope}[shift={(\W+4.4,\H/2+0.4)},scale=0.55]
-  \fill[black!70] (-1,1.5) rectangle (1,1.25);
-  \fill[black!70] (-1,-1.5) rectangle (1,-1.25);
-  \fill[black!70] (-0.08,-1.25) rectangle (0.08,1.25);
-  \node[align=center,font=\footnotesize] at (0,-2.6) {IPE 300, S355\\$A=5381$ mm$^2$};
-\end{scope}
-\end{tikzpicture}
-\caption{Le portique : deux poteaux et une traverse en IPE~300, S355, et un panneau de bardage.
-Les charges sont des valeurs de calcul illustratives pour des vérifications de section, et non le
-résultat d'un calcul du portique.}
-\label{fig:portal}
-\end{figure}
+Rien de ce qui précède n'utilise autre chose que des ensembles et des fonctions ; on peut donc
+poser la question dans l'un ou l'autre vocabulaire.
 
-Le portique de la figure~\ref{fig:portal} met les deux vues côte à côte, avec des données
-nominales citées par leur nom : l'aire d'un IPE~300 tirée des catalogues publics de profilés,
-$f_y=355$~N/mm$^2$ pour le S355 jusqu'à 40~mm (EN~10025-2~\cite{en10025}) et
-$E=210000$~N/mm$^2$ (EN~1993-1-1, \S3.2.6). Dans la vue BIM, le bardage est un élément comme les
-autres, marqué non structurel ;\footnote{\EP{79}{portalBim}.} dans la vue de calcul, seules les
-trois barres existent.\footnote{\EP{92}{portalAnalytical}.} Les dépendances sont satisfaites, donc
-les propriétés BIM proviennent de tables ;\footnote{\EP{121}{portalBim\_exists\_tables}.} les
-éléments structurels sont les barres, avec les mêmes
-propriétés ;\footnote{\EP{136}{portalAnalytical\_flatten\_eq}.} le bardage est la part que la
-conversion laisse tomber.\footnote{\EP{157}{portalBim\_not\_surjective\_structural}.}
+\emph{Ensembles.} Une colonne $Y$ est une fonction d'une colonne $X$ exactement quand $Y$ est
+constante sur chaque fibre $X^{-1}(x)$ ; elle se factorise alors par l'image de $X$, et la table
+séparée du théorème~\ref{th:norm} est cette image. C'est la propriété universelle du quotient de
+$R$ par la relation d'équivalence \og même valeur de $X$\fg{}.
 
-Avec $\gamma_{M0}=1{,}0$, la section résiste à
-$N_{c,Rd}=Af_y=5381\times355\ \mathrm{N}\approx1910$~kN. Un poteau passe donc la vérification en
-compression sous 1200~kN\footnote{\EP{170}{column\_compression\_passes}.} et y échoue sous
-2000~kN ;\footnote{\EP{178}{column\_compression\_fails}.} la traverse passe une vérification en
-traction sous 1500~kN.\footnote{\EP{194}{beam\_tension\_passes}.} Chaque vérification se transporte
-à l'élément BIM.\footnote{\EP{186}{column\_compression\_passes\_bim}, \EP{200}{beam\_tension\_passes\_bim}.}
-Il ne s'agit là que de vérifications de section. Un vrai poteau de ce portique serait dimensionné
-par le flambement par flexion (EN~1993-1-1, \S6.3), et la traverse d'un portique par la flexion ;
-ni l'un ni l'autre n'est modélisé, et les charges ne sont pas déduites de la géométrie du
-portique. L'exemple montre comment une vérification passe d'une vue à l'autre, et non que le
-portique est sûr.
+\emph{Bases de données relationnelles.} Le théorème~\ref{th:heath} fonde les formes normales de la
+conception des bases de données~\cite{codd1970} : en forme normale de Boyce--Codd, toute
+dépendance fonctionnelle non triviale a une clé à sa gauche (la troisième forme normale relâche
+un peu cette condition), de sorte que chaque fait est stocké une seule fois et qu'une mise à jour
+ne peut pas mettre deux copies en désaccord. Le théorème~\ref{th:bcnf} atteint cette forme par
+découpages successifs.
 
-\emph{Rapport à la pratique.} Dans les outils actuels, la condition est d'ordinaire satisfaite
-par construction. IFC rattache matériaux et profilés aux éléments par des relations vers des
-définitions partagées, et les logiciels de calcul renvoient à une bibliothèque de nuances et de
-sections au lieu de recopier $f_y$ ou $A$ sur chaque barre, si bien que deux éléments de même
-nuance ne peuvent pas être en désaccord. La vérification de maquettes par règles, étudiée depuis
-Eastman et al.~\cite{eastman2009} et dont Solihin et Eastman ont classé les
-règles~\cite{solihin2015}, peut tester de telles règles de cohérence sur une maquette donnée ; elle
-a été appliquée aux codes de calcul des structures dans un environnement BIM~\cite{goh2024}, et
-les notions de l'EN~1990 et de l'EN~1991 ont été codées sous forme d'ontologie pour la
-vérification des projets~\cite{jedrzejewska2026}. La preuve de cette section est d'une autre
-nature : elle montre, pour toute maquette, que lorsque la règle passe, la vérification Eurocode
-donne le même verdict sur la maquette et sur le modèle de calcul. Elle a son utilité là où les
-attributs sont recopiés sur les éléments, comme dans une maquette exportée puis retouchée à la
-main, ou échangée entre des outils qui ne partagent pas de bibliothèque.
+\subsection{Regrouper des espèces dans un système de réactions linéaire}
+\label{app:linear}
 
-\paragraph{Un fichier IFC réel.} La même vérification s'exécute sur un export réel. Nous avons pris
-le modèle d'exemple que Dlubal Software publie, sous licence MIT, avec la bibliothèque cliente de
-son logiciel de calcul de structures RFEM~6~\cite{dlubal} : un fichier IFC4 de 39 barres et une
-surface. Un court script recopie ses matériaux, profilés et barres dans les preuves, épinglés par
-l'empreinte SHA-256 du fichier, de sorte que chaque énoncé ci-dessous est démontré sur ces
-données.\footnote{Le script est \texttt{scripts/ifc\_to\_lean.py} ; les données sont dans
-\texttt{Eurocode/Data/RfemDemo.lean}.} Chaque nom de profilé détermine l'aire de la section, et
-chaque nom de matériau le module d'Young, donc les tables des sections et des matériaux du modèle
-de calcul existent.\footnote{\RI{159}{profileFD\_data}, \RI{165}{gradeFD\_data},
-\RI{262}{bim\_exists\_tables}.} Le fichier compte 18 barres en acier S235 et 24 barres décrites
-comme des poteaux.\footnote{\RI{126}{count\_steel}, \RI{120}{count\_columns}.} Il présente aussi
-des lacunes qu'une vérification de calcul rencontrerait. Aucun matériau ne porte de limite
-d'élasticité, si bien que $f_y$ doit être lu dans le nom de la nuance, comme pour le
-portique.\footnote{\RI{218}{no\_yield\_strength}.} Et un profilé, le profilé en U
-\texttt{UU 150/75/125/8/6/12/0/0}, a sa largeur et son épaisseur d'aile écrites \texttt{nan},
-qui n'est pas un nombre ; la poutre en aluminium, barre~39,
-l'utilise.\footnote{\RI{190}{incomplete\_profiles}, \RI{198}{bars\_with\_incomplete\_profile}.}
-Un logiciel de calcul qui lit ce fichier n'a pas de section pour cette barre. Le fichier est un
-modèle de démonstration, pas un bâtiment, et le script qui le lit est hors de la preuve.
-
-Deux défaillances historiques montrent le genre d'erreur en jeu, une vérification menée sur des
-données qui ne décrivent plus l'ouvrage : le pont de Québec, dont le poids propre ne fut jamais
-révisé après l'allongement de sa portée~\cite{quebec1908}, et les passerelles du Hyatt Regency,
-dont les tiges de suspension furent modifiées pendant la construction~\cite{nbs1982}. Une preuve
-comme la nôtre n'aurait détecté aucune de ces deux erreurs de conception. Sa garantie est plus
-étroite : une fois qu'une valeur est attachée à un élément dans une vue, la vérification lit la
-même valeur dans l'autre.
-
-\section{Un flux de raffinerie}
-\label{sec:process}
-
-En génie des procédés, un flux est une nomenclature dont les lignes sont des constituants avec
-leurs fractions. Les unités d'alkylation des raffineries combinent l'isobutane avec des butènes
-pour former un octane ramifié destiné à l'essence ; avec le 1-butène et l'isooctane, la réaction
-s'écrit
-\[
-  \mathrm{i\text{-}C_4H_{10}} + \mathrm{C_4H_8} \longrightarrow \mathrm{C_8H_{18}},
-\]
-et la charge contient aussi du n-butane, qui ne réagit pas. Dans le procédé de Prescott et
-Lewis~\cite{texaco1980}, l'effluent du réacteur passe dans un déisobutaniseur dont l'isobutane de
-tête retourne au réacteur, puis dans un débutaniseur dont le n-butane de tête quitte l'unité et
-dont le produit de fond est l'alkylat (figure~\ref{fig:unit}).
-
-\begin{figure}[ht]
-\centering
-\begin{tikzpicture}[font=\footnotesize,>=stealth,
-  u/.style={draw=penHua,rounded corners,inner sep=4pt,fill=white,align=center,minimum height=1cm},
-  s/.style={->,penHua,thick}]
-\node[align=center] (feed) at (0,0) {charge\\i-C$_4$H$_{10}$, n-C$_4$H$_{10}$, C$_4$H$_8$};
-\node[u] (r) at (3.6,0) {réacteur\\(acide)};
-\node[u] (dib) at (6.9,0) {déiso-\\butaniseur};
-\node[u] (db) at (10.2,0) {débutaniseur};
-\node (nb) at (10.2,1.6) {sortie n-C$_4$H$_{10}$};
-\node (alk) at (12.9,0) {alkylat};
-\draw[s] (feed) -- (r);
-\draw[s] (r) -- (dib);
-\draw[s] (dib) -- node[above] {fond} (db);
-\draw[s] (db) -- (nb);
-\draw[s] (db) -- (alk);
-\draw[s] (dib.north) -- ++(0,0.8) -| node[pos=0.25,above] {recyclage i-C$_4$H$_{10}$} (r.north);
-\end{tikzpicture}
-\caption{Les étapes d'une unité d'alkylation, d'après~\cite{texaco1980}. Seul le réacteur change
-la composition ; le déisobutaniseur sépare les deux butanes, qui ont la même formule
-$\mathrm{C_4H_{10}}$.}
-\label{fig:unit}
-\end{figure}
-
-\emph{Bilans.} La réaction équilibre le carbone et
-l'hydrogène,\footnote{\AK{95}{alkylation\_balanced}.} et un bilan par élément donne le bilan
-massique pour toutes masses atomiques, en échangeant les sommes dans
-$\sum_s \nu_s \sum_e n_{s,e}\, m_e$.\footnote{\AK{100}{mass\_balanced\_of\_balanced}, \AK{123}{alkylation\_mass\_balanced}.}
-Seul le réacteur change la composition, donc le bilan de l'unité est la somme de ceux de ses
-étapes, et le recyclage s'annule.\footnote{\AK{242}{flowsheet\_balanced}, \AK{268}{alkylation\_unit\_balanced}.}
-
-\emph{Clés.} Le critère est encore le théorème~\ref{th:norm}, avec la formule pour clé. La masse
-molaire ne dépend que de la formule, elle a donc une table indexée par la
-formule ;\footnote{\AK{136}{exists\_formulaTable\_molarMass}.} mais l'isobutane et le n-butane
-sont tous deux $\mathrm{C_4H_{10}}$,\footnote{\AK{132}{formula\_not\_injective}.} donc aucun
-attribut qui les distingue n'en a une : ni le carbone tertiaire où se fait la réaction, ni le
-flux vers lequel le déisobutaniseur les envoie\footnote{\AK{145}{not\_exists\_formulaTable\_tertiary},
-\AK{277}{not\_exists\_formulaTable\_of\_ne}.} (figure~\ref{fig:alkylation}). Une nomenclature
-fusionnée par formule conserve le bilan mais ne suffit pas à conduire l'unité. Les simulateurs
-évitent cet écueil par construction : dans CAPE-OPEN, un composé a un identifiant propre, dont la
-formule et le numéro CAS sont des propriétés~\cite[\S7.5.2]{capeopen}. La perte réapparaît là où
-l'on regroupe des espèces, comme les fractions pétrolières en pseudo-constituants définis
-surtout par une température d'ébullition~\cite[p.~453]{plazas2012}.
-
-\begin{figure}[ht]
-\centering
-\begin{tikzpicture}[font=\footnotesize,>=stealth,
-  t/.style={draw=penHua,rounded corners,inner sep=3pt,fill=white,text=black}]
-\node[t] (bom) at (-0.6,0) {\begin{tabular}{@{}lll@{}}
-\multicolumn{3}{@{}l}{\textbf{charge}}\\
-constituant & formule & rôle\\\hline
-isobutane & C$_4$H$_{10}$ & réactif\\
-n-butane & C$_4$H$_{10}$ & inerte\\
-1-butène & C$_4$H$_8$ & réactif
-\end{tabular}};
-\node[t] (byc) at (7.6,1.3) {\begin{tabular}{@{}llll@{}}
-\multicolumn{4}{@{}l}{\textbf{clé : constituant}}\\
-constituant & formule & $M$ & C tertiaire\\\hline
-isobutane & C$_4$H$_{10}$ & 58,12 & oui\\
-n-butane & C$_4$H$_{10}$ & 58,12 & non\\
-1-butène & C$_4$H$_8$ & 56,11 & non
-\end{tabular}};
-\node[t] (byf) at (7.6,-1.5) {\begin{tabular}{@{}lll@{}}
-\multicolumn{3}{@{}l}{\textbf{clé : formule}}\\
-formule & $M$ & C tertiaire\\\hline
-C$_4$H$_{10}$ & 58,12 & \textcolor{red}{oui \emph{et} non}\\
-C$_4$H$_8$ & 56,11 & non
-\end{tabular}};
-\draw[->,penHua] ([yshift=4pt]bom.east) -- node[above,sloped,pos=0.45,text=black] {tous les attributs} (byc.west);
-\draw[->,penHua] ([yshift=-4pt]bom.east) -- node[below,sloped,pos=0.45,text=black] {$M$ seulement} (byf.west);
-\end{tikzpicture}
-\caption{La charge d'alkylation normalisée de deux façons. Avec le constituant pour clé, chaque
-attribut a une table. Avec la formule pour clé, la masse molaire $M$ (g/mol), qui ne dépend que
-d'elle, en a encore une ; le carbone tertiaire n'en a pas, car les deux butanes partagent
-$\mathrm{C_4H_{10}}$.}
-\label{fig:alkylation}
-\end{figure}
-
-\emph{Cinétique.} Dans le réacteur, les concentrations suivent $c' = \nu\, r(c)$, avec
-$r = k\,[\mathrm{i\text{-}C_4H_{10}}][\mathrm{C_4H_8}]$ par action de masse. Regrouper des
-espèces donne un modèle exact des groupes, les systèmes exactement agrégeables de Wei
-et Kuo~\cite{weikuo1969}, exactement quand deux états ayant les mêmes groupes ont la même vitesse
-de groupe : la dépendance fonctionnelle sur un champ de
-vecteurs.\footnote{\AK{196}{exists\_lumped\_iff} ; pour une agrégation linéaire, les solutions
-sont envoyées sur des solutions, \AK{206}{hasDerivAt\_lumped}.} L'agrégation par formule y
-échoue : une charge d'isobutane et de butène réagit, la même avec du n-butane à la
-place ne réagit pas, et les deux ont les mêmes groupes.\footnote{\AK{223}{not\_exists\_lumped\_byFormula}.}
-
-Pour un système linéaire $c' = Ac$ et une agrégation linéaire $L$ sur les groupes, c'est le
+La section~\ref{sec:process} regroupe des espèces. Pour un système linéaire $c' = Ac$ et une agrégation linéaire $L$ sur les groupes, c'est le
 théorème de Wei et Kuo : un système agrégé exact $\hat c' = B\hat c$ avec $BL = LA$ existe si et
 seulement si le noyau de $L$ est stable par $A$, et $B$ est alors
 unique.\footnote{\AK{297}{exists\_linear\_lumped\_iff}, \AK{316}{linear\_lumped\_unique}.} La
@@ -807,76 +1047,12 @@ stabilité du noyau est la dépendance fonctionnelle de la vitesse des groupes p
 groupes, lue linéairement : elle compare les vitesses de deux états dont la différence n'a aucune
 composante de groupe.
 
-\section{Nomenclatures logicielles}
-\label{sec:data}
+\section{Déclarations de vulnérabilité d'une nomenclature logicielle}
+\label{app:vex}
 
-Le règlement européen sur la cyberrésilience (Cyber Resilience Act) exige une nomenclature
-logicielle dans un format lisible par machine, couvrant au moins les dépendances de premier
-niveau (annexe~I, partie~II, point~1~\cite{cra2024}). Deux formats sont en usage,
-SPDX~\cite{spdx} et CycloneDX~\cite{cyclonedx}, et ils forment une autre paire de vues du même
-objet. Chacun est modélisé avec quelques champs : les paquets SPDX avec nom, version,
-fournisseur, URL de paquet et dépendances,\footnote{\SB{45}{SpdxDoc}.} les composants CycloneDX
-avec les mêmes champs plus des services.\footnote{\SB{60}{CdxDoc}.} Traduire de SPDX vers
-CycloneDX puis revenir donne l'identité ;\footnote{\SB{87}{SpdxDoc.toCdx\_toSpdx}.} dans l'autre
-sens, un document issu de SPDX ne liste aucun
-service,\footnote{\SB{94}{CdxDoc.isEmpty\_svc\_of\_eq\_toCdx}.} et l'oubli des services n'est pas
-injectif.\footnote{\SB{106}{CdxDoc.toSpdx\_not\_injective}.} Une conversion de CycloneDX vers SPDX
-perd donc les services, et doit le dire.
-
-L'URL de paquet est la clé. Les attributs des paquets proviennent d'une table des composants
-indexée injectivement par URL de paquet exactement quand l'URL de paquet détermine le nom, la
-version et le fournisseur ;\footnote{\SB{113}{SpdxDoc.PurlFD}, \SB{120}{SpdxDoc.exists\_componentTable\_iff}.}
-la preuve instancie le théorème~\ref{th:norm}. Quand certains fournisseurs sont inconnus
-(\texttt{NOASSERTION}, lu comme \texttt{none}), le critère devient une condition de
-fusion.\footnote{\RQ{110}{exists\_mergedTable\_iff}.} Comme à la section~\ref{sec:eurocode}, le
-théorème fournit une vérification à exécuter sur des documents réels.
-
-Nous avons produit des documents SPDX et CycloneDX avec Syft pour deux artefacts publics, puis nous
-les avons recopiés dans les preuves avec un court script ;\footnote{\texttt{scripts/sbom\_to\_lean.py}.}
-les comparaisons ci-dessous sont démontrées sur ces données. Pour le paquet Python
-\texttt{requests}~2.34.2, l'environnement contient six paquets ; les deux formats listent les
-mêmes URL de paquet\footnote{\RD{202}{Requests.purlSet\_eq}.} et les quatre mêmes arêtes de
-dépendance,\footnote{\RD{207}{Requests.edgeSet\_eq}.} et la dépendance est
-satisfaite.\footnote{\RQ{82}{requestsDoc\_purlFD}.} L'image nginx~1.27.3 (arm64, épinglée par son
-condensat) donne 400 arêtes de dépendance, identiques dans les deux
-formats.\footnote{\RD{306}{Nginx.edgeSet\_eq}, \RD{348}{Nginx.card\_edgeSet}.} SPDX liste 151 URL
-de paquet et CycloneDX 150 :\footnote{\RD{340}{Nginx.card\_spdx\_purlSet}, \RD{344}{Nginx.card\_cdx\_purlSet}.}
-celle en plus est l'image elle-même, que CycloneDX garde dans ses métadonnées sans URL de
-paquet.\footnote{\RD{294}{Nginx.purlSet\_spdx\_eq}, \RD{299}{Nginx.imagePurl\_not\_mem}.} Des 150
-autres, 149 sont des paquets Debian et une vient de Maven. Le seul écart trouvé concerne la
-couverture : \texttt{requests} établit ses connexions HTTPS avec OpenSSL par l'intermédiaire du
-module \texttt{ssl} de Python, et aucun paquet de ce nom n'apparaît dans sa
-nomenclature.\footnote{\RQ{92}{requestsDoc\_not\_covers\_openssl}.} Les énoncés démontrés portent
-sur les documents tels que transcrits : le script qui lit les fichiers JSON, et l'exécution de
-Syft qui les a produits, sont hors de la preuve.
-
-\paragraph{Un second outil.} Nous avons lancé Trivy~0.77.0 sur la même image, épinglée par le même
-condensat, et recopié ses documents dans les preuves de la même façon. Trivy est cohérent avec
-lui-même : son fichier SPDX liste les URL de paquet de son fichier CycloneDX plus celle de
-l'image, les deux fichiers ont les mêmes 320 arêtes de
-dépendance,\footnote{\TP{71}{NginxTrivy.purlSet\_spdx\_eq}, \TP{80}{NginxTrivy.edgeSet\_eq}.} et
-la dépendance URL de paquet $\to$ (nom, version) est satisfaite dans
-chacun.\footnote{\TP{90}{NginxTrivy.cdxDoc\_purlFD}.} Entre les deux outils, l'URL de paquet n'est
-pas une clé commune. Seules 32 des 149 URL de paquet de Trivy sont, en tant que chaînes de caractères, des URL
-de paquet du document de Syft :\footnote{\TP{154}{ToolPair.card\_samePurl}.} Syft ajoute le
-paquet source comme qualificatif, et pour les 17 paquets Debian dont la version porte une époque,
-Syft écrit l'époque dans la version et Trivy dans un qualificatif
-(\texttt{bsdutils@1:2.38.1-5+deb12u3} contre \texttt{bsdutils@2.38.1-5+deb12u3?epoch=1}, encodé
-en pourcentage).\footnote{\TP{161}{ToolPair.syft\_bsdutils}, \TP{168}{ToolPair.trivy\_bsdutils}.}
-Le nom et la version forment une clé commune : les 149 couples de Trivy figurent parmi les 150 de
-Syft, Syft ajoutant le \texttt{libintl} de Maven,\footnote{\TP{142}{ToolPair.trivyNv\_mem\_syftNv},
-\TP{145}{ToolPair.syftNv\_mem\_trivyNv\_or}.} et, lues sur cette clé, chacune des 320 arêtes de
-Trivy est une arête de Syft, tandis que 80 des 400 arêtes de Syft ne sont pas chez
-Trivy.\footnote{\TP{178}{ToolPair.trivyNvEdges\_mem}, \TP{184}{ToolPair.card\_syftOnly}.}
-
-Les métadonnées de paquets de Syft, que les données transcrites ne contiennent pas, montrent que ces
-80 arêtes se répartissent en 74 \texttt{Pre-Depends} Debian et 6 dépendances qui passent par un
-paquet virtuel (les quatre modules nginx sur \texttt{nginx} via \texttt{nginx-r1.27.3},
-\texttt{nginx} sur \texttt{sysvinit-utils} via \texttt{lsb-base}, \texttt{base-files} sur
-\texttt{mawk} via \texttt{awk}). Trivy accroche aussi ses 41 paquets de premier niveau à un
-composant \og système d'exploitation\fg{} sans URL de paquet ; ces arêtes sont écartées de la
-comparaison, mais comptées. Une nomenclature est une traduction de la base de paquets de l'image, et les deux outils
-font des choix différents sur la clé et sur les relations qui comptent comme des dépendances.
+Les nomenclatures logicielles portent aussi des déclarations sur les vulnérabilités. La même question se
+pose pour elles : que faut-il enregistrer pour qu'une déclaration découle de la nomenclature, et que perd une
+traduction entre formats ?
 
 \paragraph{Preuves de composants et VEX.} Une déclaration VEX (\emph{vulnerability exploitability
 exchange}) dit si une vulnérabilité connue affecte un composant. Une preuve vérifiée par machine
@@ -952,157 +1128,6 @@ toute traduction des neuf justifications vers les cinq en identifie
 deux,\footnote{\VB{158}{not\_injective\_justification}.} et dans l'autre sens les quatre statuts
 SPDX reviennent sans perte.\footnote{\VB{172}{statusOf\_fromSpdx}.} La traduction des états est un
 choix de cet article ; aucune des deux spécifications n'en fixe une.
-
-\section{Des théorèmes à une vérification}
-\label{sec:tool}
-
-Un ingénieur n'écrit pas de preuves ; l'article lui donne une vérification, à lancer avant toute
-conversion. Le script
-\href{\repo/blob/\leancommit/scripts/fdcheck.py}{\texttt{fdcheck}}
-du dépôt l'exécute sur des fichiers réels, avec la seule bibliothèque standard de Python. Sur une
-maquette IFC, il vérifie que le nom de profilé détermine la section et le nom de matériau les
-propriétés du matériau, que chaque barre est engendrée par balayage du profil de son matériau,
-que les profilés utilisés ont toutes leurs dimensions et que les matériaux indiquent une
-résistance ; sur un document SPDX et un document CycloneDX du même artefact, que l'URL de paquet
-détermine le nom et la version dans chacun, et quelles URL de paquet et quelles arêtes de
-dépendance un seul des deux liste ; sur une table quelconque, une dépendance fonctionnelle
-désignée par ses colonnes. Chaque échec liste les lignes fautives et nomme le théorème qui
-justifie la vérification, et le code de sortie peut arrêter une chaîne d'intégration. Sur le
-modèle de Dlubal de la section~\ref{sec:eurocode}, il signale le profilé \texttt{UU} privé de deux
-de ses dimensions, utilisé par la barre~39, et les quatre matériaux sans résistance ; sur les
-deux nomenclatures de \texttt{requests}, toutes les vérifications passent. Sur une nomenclature
-CSV munie d'une colonne \texttt{formula}, \texttt{-{}-balance} additionne les atomes de chaque
-élément pondérés par les coefficients st\oe{}chiométriques ; sur la charge d'alkylation du dépôt, le
-bilan passe et la dépendance \texttt{formula}~$\to$~\texttt{component} échoue, comme le disent les
-théorèmes de la section~\ref{sec:process}.
-
-\emph{Un corpus.} Un modèle et un paquet disent peu de chose des fichiers que les ingénieurs
-échangent ; nous avons donc lancé les mêmes vérifications sur des fichiers publics
-(table~\ref{tab:corpus}). Le script
-\href{\repo/blob/\leancommit/scripts/corpus.py}{\texttt{corpus.py}}
-les télécharge à nouveau depuis les dépôts, commits et condensats d'images listés dans
-\texttt{data/corpus}, et relance chaque vérification ; les fichiers eux-mêmes ne sont pas
-redistribués. Pour les modèles IFC, une barre sans jeu de profilés prend le profilé que balaie sa
-géométrie, à travers les représentations partagées quand l'exportateur en utilise, et son
-matériau directement associé.
-
-\begin{table}[tb]
-\centering\small
-\begin{tabular}{@{}lrrrp{6.2cm}@{}}
-\hline
-Source & fichiers & avec barres & barres & vérifications en échec (fichiers)\\
-\hline
-Scènes buildingSMART & 35 & 10 & 118 & sans profilé (10), sans résistance (9)\\
-Exemples IFC4 & 8 & 8 & 41 & sans résistance (8)\\
-Autres modèles & 7 & 7 & 486 & sans profilé (4), sans résistance (7), profilé sans nom (2), DF du
-profilé (1), dimension (1)\\
-Paires de SBOM (Syft) & 20 & & & image seulement dans SPDX (20)\\
-\hline
-\end{tabular}
-\caption{Les vérifications de \texttt{fdcheck} sur des fichiers publics : les scènes de
-certification de buildingSMART, les exemples de la spécification IFC4, sept autres modèles (dont
-celui de Dlubal), et les nomenclatures SPDX et CycloneDX de 20 images de conteneurs. \og Sans
-profilé\fg{} : barres sans jeu de profilés ni corps balayé ; \og sans résistance\fg{} : matériaux
-utilisés sans propriété de résistance.}
-\label{tab:corpus}
-\end{table}
-
-Trois constats ressortent. D'abord, les barres ne portent un jeu de profilés que dans les
-exemples de la spécification et dans quatre des autres modèles ; les scènes de certification et
-les exports de Revit les décrivent par une géométrie tessellée ou par leurs frontières, et dans 14
-des 25 fichiers avec barres certaines barres ne fournissent aucun profilé qui puisse indexer une
-table des sections, si bien qu'une traduction vers le calcul doit reconstituer les sections avant
-de pouvoir appliquer la moindre vérification. Ensuite, aucun matériau d'aucun fichier n'indique
-de résistance : 24 des 25 fichiers échouent à cette vérification, le dernier n'ayant aucun
-matériau, donc le côté calcul ajoute toujours la nuance. Enfin, la dépendance fonctionnelle
-elle-même échoue une fois, dans une maison d'exemple où le nom \texttt{30mm\_Square} désigne un
-rectangle sur 13 barres et un contour quelconque sur 5 ; normaliser ce fichier en une table des
-profilés obligerait à choisir entre les deux ; son défaut est de 5~barres
-sur~18.\footnote{\AP{119}{defect\_thirteen\_five}.} Les 20 paires de nomenclatures, d'\texttt{alpine} à
-\texttt{traefik} et de 1 à 349 composants, se comportent toutes comme la paire \texttt{nginx} de
-la section~\ref{sec:data} : les deux dépendances fonctionnelles sont satisfaites, les arêtes de
-dépendance concordent, et l'image elle-même est la seule URL de paquet listée uniquement dans
-SPDX.
-
-L'ingénieur lance la vérification, et les preuves garantissent une fois pour toutes que c'est la
-bonne : quand elle passe, le modèle converti porte la même information, et des vérifications
-comme la résistance de section de l'Eurocode donnent le même verdict des deux côtés ; quand elle
-échoue, aucune conversion ne peut être correcte. Le script lui-même est hors des preuves, comme
-les analyseurs de fichiers : les théorèmes disent que la vérification est la bonne, pas que le
-script l'exécute correctement. Ils ne peuvent pas non plus garantir que le codage est fidèle à la
-norme : les codages d'IFC, de SPDX et de CycloneDX utilisés ici couvrent chacun quelques
-attributs, choisis à la main, et les charges du portique sont illustratives.
-
-\section{Discussion et limites}
-\label{sec:discussion}
-
-Les applications sont élémentaires du point de vue mathématique. Toutes utilisent le
-théorème~\ref{th:norm}, lu sur une nouvelle paire de vues, avec de l'arithmétique, une analyse de
-cas finie, une dérivée ou de l'algèbre linéaire. Le théorème lui-même est la propriété universelle
-d'un quotient : une application se factorise par une autre exactement quand elle est constante
-sur les fibres de celle-ci. La formalisation apporte une chose : chaque hypothèse d'un codage y
-est énoncée explicitement, qu'il s'agisse des services que SPDX laisse tomber, du bardage sans
-barre de calcul, d'une traduction des états VEX qu'aucune des deux normes ne fixe ou des isomères
-confondus sous une même formule. On peut alors discuter chacune de ces hypothèses, et la vérifier
-de nouveau quand une norme change.
-
-\emph{Travaux voisins.} La question a été posée pour les nomenclatures de cycle de vie par Paviot,
-Fortineau et Lamouri~\cite{paviot2026}. La migration fonctorielle de données~\cite{spivak2012} et
-l'intégration algébrique de données~\cite{schultz2017} donnent un traitement catégorique de la
-traduction de schémas en général. Du côté de l'ingénierie, la vérification de maquettes par
-règles~\cite{eastman2009,solihin2015} et son automatisation récente~\cite{goh2024} confrontent une
-maquette à un code de calcul ; la vérification proposée ici porte sur la conversion entre deux
-modèles, avant l'application de tout code.
-
-\emph{Autres formalisations.} Armstrong, Nakamura et Rudnicki~\cite{mizar2002} ont formalisé en Mizar,
-en 2002, la totalité de l'article d'Armstrong de 1974. En Coq, Malecha et al.~\cite{malecha2010} ont
-vérifié un petit système de bases de données ; Benzaken, Contejean et
-Dumbrava~\cite{benzaken2014} ont formalisé le modèle relationnel avec ses requêtes, démontré que les
-règles d'Armstrong sont correctes et complètes, et démontré la correction du \emph{chase}, une
-procédure qui infère des dépendances plus générales ; la thèse de Dumbrava~\cite{dumbrava2016} y
-ajoute les règles des dépendances multivaluées et en démontre la correction, la complétude n'étant
-démontrée que pour les dépendances fonctionnelles. Ces bibliothèques vont beaucoup plus
-loin que la nôtre sur les requêtes. Notre preuve du théorème d'Armstrong suit la même idée que la
-leur, une table de deux lignes qui coïncident exactement sur $X^+$ ; elle ne suppose pas que les
-colonnes sont en nombre fini, contrairement à la preuve en Coq. En Lean, le dépôt
-lithoglyph~\cite{lithoglyph} démontre le théorème de Heath pour des tables dont les colonnes sont
-nommées par des chaînes de caractères, et définit les formes normales. Nous n'avons trouvé, dans aucun
-de ces systèmes, de formalisation de la décomposition en forme normale de Boyce--Codd avec sa preuve,
-ni du théorème de complétude de Beeri, Fagin et Howard, mais notre recherche n'est pas exhaustive. Aucun de ces travaux n'applique la théorie à des données
-d'ingénierie.
-
-\emph{Coût.} Écrire les preuves demande de connaître Lean et Mathlib. Les preuves des applications
-sont courtes, parce qu'elles réutilisent un même théorème.
-
-\emph{Perspectives.} La déclaration des performances des produits de construction (règlement (UE)
-n\textsuperscript{o}~305/2011, annexe~III~\cite{cpr2011}) joue pour les composants le rôle qu'une
-preuve de composant joue pour le logiciel, et le portique appelle les vérifications d'éléments qui
-manquent (flambement, flexion, actions combinées). Gibson~\cite{gibson2026} modélise la cohérence
-entre vues multiples en ingénierie système par une condition de faisceau vérifiée en Lean, et les
-graphes de liaisons (\emph{bond graphs}) ont été formalisés en HOL Light~\cite{qasim2022} et dans
-lean-pool~\cite{leanpool} ; ce sont deux cadres naturels pour poser la même question de
-transfert. Un bilan énergétique du flux de raffinerie de la section~\ref{sec:process} demanderait
-des enthalpies et des potentiels chimiques, qui ne sont pas formalisés ici.
-
-\section{Conclusion}
-
-La condition qui rend interchangeables deux vues des mêmes données s'énonce en une phrase et se
-démontre une fois pour toutes, pour toutes les données : c'est une dépendance fonctionnelle. Elle
-régit l'échange entre une maquette numérique et un modèle de calcul de structure, entre une
-nomenclature indexée par constituant et une nomenclature indexée par formule, et entre deux
-formats de nomenclatures logicielles. Un assistant de preuve rend explicites et vérifiables cette
-condition et chaque hypothèse du codage, et un court script exécute la vérification sur des
-fichiers réels.
-
-\paragraph{Disponibilité du code.} Les sources Lean, le script \texttt{fdcheck} et ses tests sont
-disponibles à l'adresse \url{https://github.com/Commutator-IO/FunctionalDependency}, sous licence
-Apache~2.0.
-
-\paragraph{Déclaration d'usage de l'IA générative.} Pendant la préparation de ce travail, l'auteur
-a utilisé Claude (Anthropic) pour écrire du code Lean et rédiger des parties du texte. Après
-l'usage de cet outil, l'auteur a relu et modifié le contenu autant que nécessaire, a vérifié
-chaque preuve avec le noyau de Lean, et assume l'entière responsabilité du contenu de la
-publication.
 
 \begin{thebibliography}{99}
 % Les références gardent leur ponctuation d'origine.

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>When can a table be split without loss? Functional dependencies in Lean</title>
-<meta name="description" content="Functional dependencies proved necessary and sufficient for lossless normalisation in Lean 4 with Mathlib, with Heath's theorem, applied to a steel portal frame, a refinery stream and software bills of materials.">
+<title>Converting a bill of materials without loss: three engineering fields, checked in Lean</title>
+<meta name="description" content="When can a bill of materials be converted from one form to another without loss? One condition, proved in Lean 4 with Mathlib and checked on a steel portal frame, a refinery stream and software bills of materials.">
 <style>
 body{font-family:Georgia,serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5;color:#222}
 a{color:#1f54a0}
@@ -12,11 +12,12 @@ h1{font-size:1.6rem;line-height:1.25}
 </style>
 </head>
 <body>
-<h1>When can a table be split without loss?<br>Functional dependencies in Lean, with three applications</h1>
-<p>A column can be moved to a separate table keyed by another exactly when the second determines
-the first: a functional dependency. The article proves this, with Heath's theorem, in Lean&nbsp;4
-with Mathlib, and reads it in structural steel (BIM and Eurocode checks), a refinery stream and
-software bills of materials (SPDX, CycloneDX, VEX).</p>
+<h1>Converting a bill of materials without loss:<br>three engineering fields, checked in Lean</h1>
+<p>A steel frame, a refinery stream and a software product each have a bill of materials, kept in
+several forms. One form converts into the other without loss when two lines with the same key carry
+the same values. The article proves this in Lean&nbsp;4 with Mathlib, reads it in the three fields
+(IFC and Eurocode checks, components and formulas, SPDX and CycloneDX) and checks it on public
+files.</p>
 <p><a href="functional-dependencies.pdf">Read the article (PDF)</a> · <a href="dependances-fonctionnelles.pdf" hreflang="fr">Lire l'article en français (PDF)</a> ·
 <a href="https://github.com/Commutator-IO/FunctionalDependency">Lean sources</a></p>
 <p>Michel Hua, December 2026. Working version, open to comments.</p>
