@@ -1,0 +1,29 @@
+# Build on a GitHub-hosted runner. `lean-action` installs the toolchain and fetches Mathlib's
+# compiled cache; Mathlib is the only dependency.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    concurrency:
+      group: build-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+      - name: Build
+        run: lake build --log-level=warning
+      - name: Check axioms
+        run: lake env lean --run scripts/CheckAxioms.lean FunctionalDependency FunctionalDependency

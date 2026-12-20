@@ -1,0 +1,21 @@
+name = "FunctionalDependency"
+version = "0.1.0"
+defaultTargets = ["FunctionalDependency"]
+
+# A `sorry` is a warning, and a proof with a warning in it proves nothing: the build fails on either.
+[leanOptions]
+warningAsError = true
+
+# Mathlib v4.36.0 (fc4f59e), with its compiled cache. The only dependency.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[lean_lib]]
+name = "FunctionalDependency"
+[lean_lib.leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3
+weak.linter.mathlibStandardSet = true

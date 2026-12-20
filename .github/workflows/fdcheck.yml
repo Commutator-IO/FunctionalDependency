@@ -1,0 +1,37 @@
+# Tests of scripts/fdcheck.py (issue #14): Python standard library only, no Lean. The IFC test
+# downloads Dlubal's Mymodel.ifc at the pinned commit and checks its SHA-256 first.
+name: fdcheck
+
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/**.py', 'tests/**', 'data/**', '.github/workflows/fdcheck.yml']
+  pull_request:
+    paths: ['scripts/**.py', 'tests/**', 'data/**', '.github/workflows/fdcheck.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch the IFC test file
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/Mymodel.ifc" \
+            https://raw.githubusercontent.com/dlubal-software/Dlubal_CSharp_Client/63fc4e355a4ca96741ca6da306db4979faa9cb6e/examples/ExampleFiles/Mymodel.ifc
+          echo "bfe721d15cb8a60aeda9800858474e12e5459e531c2ce655f325a0bd6b846ef7  $RUNNER_TEMP/Mymodel.ifc" | sha256sum -c
+      - name: Tests
+        env:
+          FDCHECK_IFC: ${{ runner.temp }}/Mymodel.ifc
+        run: python3 -I -m unittest discover -s tests -v
+      - name: Run on the requests SBOMs
+        run: python3 -I scripts/fdcheck.py data/sbom/requests-2.34.2.spdx.json data/sbom/requests-2.34.2.cdx.json

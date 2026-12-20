@@ -1,0 +1,51 @@
+id	repo	commit	path	licence
+bs01	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Architecture.ifc	buildingSMART (results only)
+bs02	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Hvac.ifc	buildingSMART (results only)
+bs03	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Landscaping.ifc	buildingSMART (results only)
+bs04	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Building-Structural.ifc	buildingSMART (results only)
+bs05	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Bridge.ifc	buildingSMART (results only)
+bs06	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Electrical.ifc	buildingSMART (results only)
+bs07	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Landscaping.ifc	buildingSMART (results only)
+bs08	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Plumbing.ifc	buildingSMART (results only)
+bs09	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Rail.ifc	buildingSMART (results only)
+bs10	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Road.ifc	buildingSMART (results only)
+bs11	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/basin-tessellation.ifc	buildingSMART (results only)
+bs12	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/column-straight-rectangle-tessellation.ifc	buildingSMART (results only)
+bs13	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/tessellated-item.ifc	buildingSMART (results only)
+bs14	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/tessellation-with-individual-colors.ifc	buildingSMART (results only)
+bs15	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/ISO Spec - ReferenceView_V1.2/wall-with-opening-and-window.ifc	buildingSMART (results only)
+bs16	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Architecture.ifc	buildingSMART (results only)
+bs17	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Hvac.ifc	buildingSMART (results only)
+bs18	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Landscaping.ifc	buildingSMART (results only)
+bs19	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Building-Structural.ifc	buildingSMART (results only)
+bs20	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Bridge.ifc	buildingSMART (results only)
+bs21	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Electrical.ifc	buildingSMART (results only)
+bs22	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Landscaping.ifc	buildingSMART (results only)
+bs23	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Plumbing.ifc	buildingSMART (results only)
+bs24	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Rail.ifc	buildingSMART (results only)
+bs25	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Road.ifc	buildingSMART (results only)
+bs26	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Architecture.ifc	buildingSMART (results only)
+bs27	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Hvac.ifc	buildingSMART (results only)
+bs28	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Landscaping.ifc	buildingSMART (results only)
+bs29	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Structural.ifc	buildingSMART (results only)
+bs30	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Bridge.ifc	buildingSMART (results only)
+bs31	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Electrical.ifc	buildingSMART (results only)
+bs32	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Landscaping.ifc	buildingSMART (results only)
+bs33	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Plumbing.ifc	buildingSMART (results only)
+bs34	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Rail.ifc	buildingSMART (results only)
+bs35	buildingSMART/Certification-datasets	5030f652e85d3e679b392fcb38bfa3328d6d9f79	IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Road.ifc	buildingSMART (results only)
+sp1	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/beam-extruded-solid.ifc	MIT
+sp2	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/beam-standard-case.ifc	MIT
+sp3	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/beam-varying-cardinal-points.ifc	MIT
+sp4	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/beam-varying-extrusion-paths.ifc	MIT
+sp5	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/beam-varying-profiles.ifc	MIT
+sp6	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/column-extruded-solid.ifc	MIT
+sp7	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/structural-curve-member.ifc	MIT
+sp8	buildingsmart-community/ifcJSON	6d9b961e343e329f29c007b92f58af2fa8d0bc40	Samples/IFC_4.0/BuildingSMARTSpec/reinforcing-assembly.ifc	MIT
+gg1	GeometryGym/GeometryGymIFCExamples	e005df6045d5988ff9b7939860e344e43d2d1bd3	TestModelViewDefinition/examples/Ifc4DesignTransfer.ifc	MIT
+kr1	Krande/ifcdb	1435389b0560945d81f874221f2f63c097af71ec	files/MyBeam.ifc	none stated (results only)
+oa1	OpenAEC-Foundation/building-py	291cc79d27dd820bd79ea05209bca29e0ff0a34d	BILT_Example.ifc	see repository (results only)
+ys1	youshengCode/IfcSampleFiles	7e6927982d7e57b29409bb631ef93d6770ef0665	Ifc4_Revit_STR.ifc	none stated (results only)
+ys2	youshengCode/IfcSampleFiles	7e6927982d7e57b29409bb631ef93d6770ef0665	Ifc4_SampleHouse.ifc	none stated (results only)
+ys3	youshengCode/IfcSampleFiles	7e6927982d7e57b29409bb631ef93d6770ef0665	Ifc2x3_Duplex_Architecture.ifc	none stated (results only)
+dl1	dlubal-software/Dlubal_CSharp_Client	63fc4e355a4ca96741ca6da306db4979faa9cb6e	examples/ExampleFiles/Mymodel.ifc	MIT

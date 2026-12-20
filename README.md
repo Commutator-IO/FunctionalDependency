@@ -1,0 +1,108 @@
+# FunctionalDependency
+
+When can a table be split in two without losing or inventing data? Exactly when a functional
+dependency holds. This repository proves that in Lean 4, for every table, with
+[Mathlib](https://github.com/leanprover-community/mathlib4) as the only dependency, and applies it
+to structural engineering, software bills of materials and a refinery stream.
+
+## The idea
+
+In a table, the functional dependency `X → Y` holds when two rows with the same `X` have the
+same `Y`: `Y` is a function of `X`. Take a flat table `parts(part, material, density)`. Splitting
+it into `parts(part, material_id)` and `materials(id, density)` loses nothing exactly when each
+material has a single density, `material → density`. This is the basis of the normal forms of
+relational databases.
+
+- **For a data engineer**: the split is always reversible by a join when the dependency holds;
+  when it fails, the join adds rows that were never in the table.
+- **For a structural engineer**: an IFC model converts to an analysis model with a section table
+  and a material table only if two members of the same grade have the same yield strength and
+  two members of the same profile have the same area. If one S355 beam says 355 MPa and another
+  345, the conversion must be refused, not rounded silently. Once the condition holds, the
+  Eurocode check gives the same verdict on both models.
+- **For software supply chains**: SPDX and CycloneDX describe the same artefact; the package URL
+  must determine name, version and supplier for a component table to exist, and the proofs list
+  what each format loses.
+
+## The general theorem
+
+`FunctionalDependency/Basic.lean`, Mathlib alone:
+
+| Statement | Lean |
+|---|---|
+| A separate table keyed injectively by `X`, with every entry used, exists iff `X → Y` | `exists_normalization_iff` |
+| That table is unique up to a unique bijection | `exists_equiv_range` |
+| `X → Y` iff `Y` is a function of `X` (Mathlib's `Function.FactorsThrough`) | `holds_iff_exists_comp`, `holds_iff_factorsThrough` |
+| Heath (1971): if `A → B`, a relation on `A, B, C` is the join of its projections on `A, B` and `A, C` | `join_proj_eq_of_fd` |
+| Without the dependency the join can add rows | `exists_join_proj_ne` |
+| The dependency is sufficient, not necessary, for a lossless join (the exact condition is a multivalued dependency, Fagin 1977) | `join_proj_univ`, `not_fd_univ` |
+
+## Applications
+
+- `Eurocode/`: a BIM ↔ structural-analysis bridge, EN 1993-1-1 cross-section checks and a steel
+  portal frame (see `docs/eurocode/README.md`). On a portal frame in IPE 300 S355, a column at
+  1200 kN passes and at 2000 kN fails, in both models.
+  - `Eurocode/Data/RfemDemo.lean`: the materials, profiles and bars of a public IFC4 file (the
+    MIT-licensed RFEM 6 example `Mymodel.ifc` of Dlubal Software, pinned by commit and SHA-256),
+    written by `scripts/ifc_to_lean.py`; the IFC file itself is not kept.
+  - `Eurocode/RealIfc.lean`: on these data, checked by the kernel: the 39 bars as a `BimModel`,
+    the profile name determines the area and the material name the Young modulus, so the
+    analytical tables exist; the file gives no yield strength, and one profile has no number for
+    two dimensions.
+- `SBOM/`: an SPDX ↔ CycloneDX bridge for the software bills of materials of the EU Cyber
+  Resilience Act.
+  - `SBOM/Requests.lean`, `SBOM/Data/`, `SBOM/RealDocs.lean`: the SBOMs of `requests` 2.34.2 and
+    of the nginx 1.27.3 image from Syft, written by `scripts/sbom_to_lean.py`; both formats list
+    the same package URLs and dependency edges, checked by the kernel.
+  - `SBOM/ToolPair.lean`: the same image read by Trivy 0.77.0 and compared with Syft: the
+    package URL is not a shared key (32 of 149 agree as strings), the name and version are.
+  - `SBOM/Vex.lean`, `SBOM/VexBridge.lean`: when a component proof applies to an SBOM entry, and
+    what the translation of VEX statements between the formats loses.
+  - `SBOM/Nginx2Root.lean`: what a bill of materials decides about CVE-2026-123007: version,
+    HTTP/2 and patch status are all needed.
+- `Process/Alkylation.lean`: a refinery stream. The alkylation `i-C₄H₁₀ + C₄H₈ → C₈H₁₈` balances
+  every element, and an element balance gives the mass balance whatever the atomic masses; molar
+  masses come from a table keyed by formula, but isobutane and n-butane share C₄H₁₀, so no
+  formula-keyed table carries what tells them apart.
+
+## Use it without Lean
+
+`scripts/fdcheck.py` runs the checks on real files, with Python's standard library only, and
+reports each offending key with its rows and the theorem that justifies the check (a link to the
+file and line at a pinned commit). The exit code is 0 when every check passes and 1 otherwise;
+`--json` gives a machine-readable report.
+
+```
+python3 -I scripts/fdcheck.py Mymodel.ifc
+python3 -I scripts/fdcheck.py requests.spdx.json requests.cdx.json
+python3 -I scripts/fdcheck.py sections.csv --key profile --value area
+python3 -I scripts/fdcheck.py data/alkylation/feed.csv --balance nu --key formula --value component
+```
+
+`scripts/corpus.py fetch DIR` downloads 50 public IFC files and runs
+[Syft](https://github.com/anchore/syft) on 20 container images, each pinned in `data/corpus/`;
+`scripts/corpus.py run DIR` runs `fdcheck` on all of them. The files are not redistributed.
+
+The tool is outside the proofs: the Lean files prove that the checks are the right ones (when
+they pass the split loses nothing, when they fail no split is correct), not that the script runs
+them correctly. Tests: `python3 -I -m unittest discover -s tests`, with `FDCHECK_IFC` set to the
+IFC file for its test.
+
+## Build
+
+`lake build`, then `lake env lean --run scripts/CheckAxioms.lean FunctionalDependency
+FunctionalDependency`, which fails if any theorem depends on an axiom other than `propext`,
+`Classical.choice` and `Quot.sound`. The CI runs both.
+
+## Related work
+
+T. Paviot, V. Fortineau and S. Lamouri, *Toposes as Bridges for Verifying Semantic
+Interoperability Across Lifecycle Bill-of-Materials Views*,
+[arXiv:2612.25357](https://arxiv.org/abs/2612.25357), study the same part–material
+normalisation with geometric theories and classifying toposes; their article is checked in Lean
+in [PaviotBridgesProofs](https://github.com/Commutator-IO/PaviotBridgesProofs), where the
+applications of this repository were first written. Nothing here depends on it.
+
+## Licence
+
+Apache 2.0.

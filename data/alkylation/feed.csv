@@ -1,0 +1,5 @@
+component,formula,nu,mass_fraction
+isobutane,C4H10,-1,0.55
+n-butane,C4H10,0,0.15
+1-butene,C4H8,-1,0.30
+isooctane,C8H18,1,0
