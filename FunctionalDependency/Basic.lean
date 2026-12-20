@@ -144,9 +144,10 @@ theorem exists_join_proj_ne :
   simp [T] at hmem
 
 /-- The full relation is the join of its projections… -/
-theorem join_proj_univ : join (projAB (Set.univ : Set (Unit × Bool × Bool)))
-    (projAC Set.univ) = Set.univ :=
-  Set.eq_univ_of_forall fun t ↦ ⟨⟨t.2.2, trivial⟩, ⟨t.2.1, trivial⟩⟩
+theorem join_proj_univ :
+    join (projAB (Set.univ : Set (Unit × Bool × Bool))) (projAC Set.univ) = Set.univ := by
+  refine Set.eq_univ_of_forall fun t ↦ ?_
+  exact ⟨⟨t.2.2, Set.mem_univ _⟩, ⟨t.2.1, Set.mem_univ _⟩⟩
 
 /-- …although its first attribute does not determine the second. -/
 theorem not_fd_univ : ¬ FD (Set.univ : Set (Unit × Bool × Bool)) :=
