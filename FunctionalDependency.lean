@@ -9,6 +9,7 @@ public import FunctionalDependency.Basic
 public import FunctionalDependency.Armstrong
 public import FunctionalDependency.Closure
 public import FunctionalDependency.BoyceCodd
+public import FunctionalDependency.Multivalued
 public import FunctionalDependency.FastCheck
 public import FunctionalDependency.Approximate
 public import FunctionalDependency.Update
