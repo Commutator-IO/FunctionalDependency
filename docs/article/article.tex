@@ -14,7 +14,7 @@
 % Ragged notes take more room than footmisc estimates: raise the estimate of each note, without
 % changing their layout.
 \makeatletter
-\patchcmd{\H@@footnotetext}{\dimexpr\wd\FN@tempboxa *}{\dimexpr(\wd\FN@tempboxa+2.5em) *}{}{\PackageWarning{article}{footmisc patch failed}}
+\patchcmd{\H@@footnotetext}{\dimexpr\wd\FN@tempboxa *}{\dimexpr(\wd\FN@tempboxa+4em) *}{}{\PackageWarning{article}{footmisc patch failed}}
 \makeatother
 \usepackage{tikz}
 \usepackage{tikz-cd}
@@ -31,7 +31,7 @@
 % Long Lean names may break after an underscore or a dot.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Lean sources, cited at a fixed commit of FunctionalDependency.
-\newcommand{\leancommit}{cd3be926fc21c0616f77c48f0a3d7fe04581f042}
+\newcommand{\leancommit}{d8b84c304ca43699370af9baed90cfcc708d026b}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -53,6 +53,7 @@
 \newcommand{\FC}[2]{\LL{FastCheck}{#1}{#2}}
 \newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
 \newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
+\newcommand{\FT}[2]{\LL{Eurocode/FlatTable}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \title{When can a table be split without loss?\\Functional dependencies in Lean, with three
@@ -129,10 +130,10 @@ table may be split into smaller ones~\cite{codd1970,heath1971}. This article doe
 1971 to 1995, and Armstrong's was machine-checked long before this article
 (Section~\ref{sec:discussion}). The contribution lies in the use made of them: one condition, stated
 once, that decides whether a conversion is possible in three engineering settings; the assumptions
-of each encoding written out and proved or refuted; and the check run on public files. The three
-applications rest on one theorem, the normalisation theorem (Theorem~\ref{th:norm}). The other
-results of Section~\ref{sec:fd} say how to split a table and how to reason when there are several
-dependencies; the applications do not depend on them.
+of each encoding written out and proved or refuted; and the check run on public files. All three
+applications rest on the normalisation theorem (Theorem~\ref{th:norm}). The other results of
+Section~\ref{sec:fd} say how to split a table and how to reason when there are several
+dependencies; the steel example uses them to explain why an analysis model has the tables it has.
 
 Every statement is proved in Lean~4~\cite{lean4} with Mathlib~\cite{mathlib}, which is its only
 dependency; a footnote or a name in typewriter font links to the proof at a fixed commit of the
@@ -318,7 +319,7 @@ This procedure stops. Every part it returns is in Boyce--Codd normal form, every
 part, and the parts lose nothing: in any table that satisfies $F$, if a row agrees on each part
 with some row of the table, it agrees on all of $S$ with a single row of the
 table.\footnote{\BC{74}{decompose}, \BC{100}{bcnf\_of\_mem\_decompose}, \BC{120}{exists\_mem\_decompose},
-\BC{138}{lossless\_decompose}.}
+\BC{161}{lossless\_decompose}.}
 \end{theorem}
 
 \begin{proof}
@@ -330,9 +331,10 @@ $v$ agree on $X$, hence on everything $X$ determines; $v$ then agrees with $t$ o
 \end{proof}
 
 The procedure is proved correct but cannot be run as it stands: it assumes that a violation is
-chosen whenever one exists, and does not say how to find it. The search could be programmed, since the
-columns are finite in number and the closure decides whether a given $X$ is a violation, but trying
-every subset takes exponential time; this is not done here.
+chosen whenever one exists, and does not say how to find it. Lean does decide whether a given set of
+columns is in normal form, by computing the closure of each of its subsets, which takes exponential
+time. Section~\ref{sec:eurocode} follows the procedure by hand on a table of six columns, with
+every step checked this way.
 
 The theorem says nothing about the dependencies of $F$ that straddle two parts: checking them may
 require joining the parts again, a known limit of this normal form.
@@ -457,6 +459,27 @@ fa\c{c}ade panel, have no analytical counterpart, so the structural members do n
 model.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} This is the requirement that every
 row be used, failing between the two models: a conversion to analysis drops the cladding, and has
 to say so.
+
+\emph{Why three tables.} The theory of Section~\ref{sec:fd} also gives back the layout of the
+analysis model. Write the members as one flat table with six columns: bar, profile, grade, $A$,
+$f_y$, $E$. Three dependencies hold: bar $\to$ (profile, grade), profile $\to A$ and grade
+$\to (f_y,E)$. The closure of the bar contains all six columns, so the bar identifies a
+row.\footnote{\FT{76}{bar\_isSuperkey}.} The table is not in Boyce--Codd normal form, because the profile
+determines the area and nothing else. Splitting along it gives a first table (profile, $A$) and
+leaves (bar, profile, grade, $f_y$, $E$), in which the grade is again at fault; splitting along the
+grade gives (grade, $f_y$, $E$) and (bar, profile,
+grade).\footnote{\FT{80}{violates\_profile}, \FT{94}{split\_profile}, \FT{84}{violates\_grade},
+\FT{102}{split\_grade}.} These three tables are in normal
+form:\footnote{\FT{87}{bcnf\_sections}, \FT{89}{bcnf\_materials}, \FT{91}{bcnf\_bars}.} they are the
+sections, the materials and the bars of Figure~\ref{fig:bim}. A building model in which the two
+dependencies hold therefore loses nothing when it is stored in
+them.\footnote{\FT{139}{BimModel.sat\_steelDeps\_iff}, \FT{155}{BimModel.lossless\_tables}.}
+
+The layout also matters when a value is corrected. If the yield strength of S355 was mistyped,
+changing it in the material table corrects every bar and keeps the dependency. Changing it on one
+beam of the building model, while another keeps the old value, breaks the dependency, and the
+material table can no longer be
+built.\footnote{\FT{168}{AnalyticalModel.gradeFD\_flatten\_setFy}, \FT{177}{BimModel.not\_gradeFD\_setFy}.}
 
 On the analytical side the verification format of the Eurocodes is a statement about the
 attributes: the design value of an action effect does not exceed the design resistance,

@@ -34,7 +34,7 @@
 % Les longs noms Lean peuvent se couper après un tiret bas ou un point.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Sources Lean, citées à un commit fixé de FunctionalDependency.
-\newcommand{\leancommit}{cd3be926fc21c0616f77c48f0a3d7fe04581f042}
+\newcommand{\leancommit}{d8b84c304ca43699370af9baed90cfcc708d026b}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -56,6 +56,7 @@
 \newcommand{\FC}[2]{\LL{FastCheck}{#1}{#2}}
 \newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
 \newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
+\newcommand{\FT}[2]{\LL{Eurocode/FlatTable}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \begin{document}
@@ -137,10 +138,10 @@ classiques, publiés entre 1971 et 1995, et celui d'Armstrong a été vérifié 
 cet article (section~\ref{sec:discussion}). L'apport tient à l'usage qui en est fait : une même
 condition, énoncée une fois, qui décide si une conversion est possible dans trois cadres
 d'ingénierie ; les hypothèses de chaque codage, écrites puis démontrées ou réfutées ; et la
-vérification exécutée sur des fichiers publics. Les trois applications reposent sur un seul théorème,
-celui de normalisation (théorème~\ref{th:norm}). Les autres résultats de la section~\ref{sec:fd}
-disent comment découper une table et comment raisonner avec plusieurs dépendances ; les applications
-n'en dépendent pas.
+vérification exécutée sur des fichiers publics. Les trois applications reposent sur le
+théorème de normalisation (théorème~\ref{th:norm}). Les autres résultats de la
+section~\ref{sec:fd} disent comment découper une table et comment raisonner avec plusieurs
+dépendances ; l'exemple de l'acier s'en sert pour expliquer les tables d'un modèle de calcul.
 
 Chaque énoncé est démontré en Lean~4~\cite{lean4} avec Mathlib~\cite{mathlib}, sa seule
 dépendance ; une note de bas de page ou un nom en police à chasse fixe renvoie à la preuve, à un
@@ -341,7 +342,7 @@ Cette procédure s'arrête. Chaque partie obtenue est en forme normale de Boyce-
 est dans une partie, et les parties ne perdent rien : dans toute table qui satisfait $F$, si une
 ligne coïncide sur chaque partie avec une ligne de la table, elle coïncide sur $S$ tout entier avec
 une même ligne de la table.\footnote{\BC{74}{decompose}, \BC{100}{bcnf\_of\_mem\_decompose},
-\BC{120}{exists\_mem\_decompose}, \BC{138}{lossless\_decompose}.}
+\BC{120}{exists\_mem\_decompose}, \BC{161}{lossless\_decompose}.}
 \end{theorem}
 
 \begin{proof}
@@ -354,10 +355,10 @@ sur tout ce que $X$ détermine ; $v$ coïncide alors avec $t$ sur la première p
 \end{proof}
 
 La correction de la procédure est démontrée, mais on ne peut pas l'exécuter telle quelle : elle suppose
-qu'un $X$ fautif est choisi dès qu'il en existe un, sans dire comment le trouver. Cette recherche
-pourrait se programmer, puisque les colonnes sont en nombre fini et que la clôture décide si un $X$
-donné est fautif, mais essayer tous les sous-ensembles prend un temps exponentiel ; nous ne l'avons
-pas fait ici.
+qu'un $X$ fautif est choisi dès qu'il en existe un, sans dire comment le trouver. Lean
+décide en revanche si un ensemble de colonnes donné est en forme normale, en calculant la clôture de
+chacun de ses sous-ensembles, au prix d'un temps exponentiel. La section~\ref{sec:eurocode} suit la
+procédure à la main sur une table de six colonnes, et chaque étape y est vérifiée de cette façon.
 
 Le théorème ne dit rien des dépendances de $F$ à cheval sur deux parties : les vérifier peut obliger
 à rejoindre ces parties, limite connue de cette forme normale.
@@ -492,6 +493,27 @@ d'homologue dans le modèle de calcul, si bien que les éléments structurels ne
 maquette.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} C'est l'exigence que chaque
 ligne serve, mise en défaut entre les deux modèles : une conversion vers le calcul laisse tomber
 le bardage, et doit le dire.
+
+\emph{Pourquoi trois tables.} La théorie de la section~\ref{sec:fd} redonne aussi l'organisation du
+modèle de calcul. Écrivons les éléments dans une seule table à plat de six colonnes : barre, profilé,
+nuance, $A$, $f_y$, $E$. Trois dépendances sont satisfaites : barre $\to$ (profilé, nuance),
+profilé $\to A$ et nuance $\to (f_y,E)$. La clôture de la barre contient les six colonnes, donc la
+barre identifie une ligne.\footnote{\FT{76}{bar\_isSuperkey}.} La table n'est pas en forme normale de
+Boyce--Codd, parce que le profilé détermine l'aire et rien d'autre. Découper selon le profilé donne une
+première table (profilé, $A$) et laisse (barre, profilé, nuance, $f_y$, $E$), où la nuance est fautive
+à son tour ; découper selon la nuance donne (nuance, $f_y$, $E$) et (barre, profilé,
+nuance).\footnote{\FT{80}{violates\_profile}, \FT{94}{split\_profile}, \FT{84}{violates\_grade},
+\FT{102}{split\_grade}.} Ces trois tables sont en forme
+normale :\footnote{\FT{87}{bcnf\_sections}, \FT{89}{bcnf\_materials}, \FT{91}{bcnf\_bars}.} on y
+reconnaît les sections, les matériaux et les barres de la figure~\ref{fig:bim}. Une maquette où les
+deux dépendances sont satisfaites ne perd donc rien à être rangée dans ces
+tables.\footnote{\FT{139}{BimModel.sat\_steelDeps\_iff}, \FT{155}{BimModel.lossless\_tables}.}
+
+Cette organisation compte aussi quand on corrige une valeur. Si la limite d'élasticité du S355 a été
+mal saisie, la changer dans la table des matériaux corrige toutes les barres et conserve la
+dépendance. La changer sur une seule poutre de la maquette, alors qu'une autre garde l'ancienne
+valeur, rompt la dépendance, et la table des matériaux ne peut plus être
+construite.\footnote{\FT{168}{AnalyticalModel.gradeFD\_flatten\_setFy}, \FT{177}{BimModel.not\_gradeFD\_setFy}.}
 
 Du côté du calcul, le format de vérification des Eurocodes est un énoncé qui porte sur les attributs : la
 valeur de calcul de l'effet d'une action ne dépasse pas la résistance de calcul,
