@@ -7,6 +7,11 @@ module
 
 public import FunctionalDependency.Basic
 public import FunctionalDependency.Armstrong
+public import FunctionalDependency.Closure
+public import FunctionalDependency.BoyceCodd
+public import FunctionalDependency.FastCheck
+public import FunctionalDependency.Approximate
+public import FunctionalDependency.Update
 public import FunctionalDependency.SBOM.Basic
 public import FunctionalDependency.Eurocode.Steel
 public import FunctionalDependency.Eurocode.PortalFrame
