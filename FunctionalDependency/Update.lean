@@ -13,7 +13,8 @@ public import LeanPool.RelationalDependencies.Basic
 
 In the split form, changing an entry of the separate table keeps the dependency
 (`holds_update_entry`). In the flat form, changing one row to a new value breaks it as soon as
-another row has the same key (`not_holds_update_row`). `Holds` is Lean Pool's `LeanPool.RelationalDependencies.Holds`.
+another row has the same key (`not_holds_update_row`). `Holds` is Lean Pool's
+`LeanPool.RelationalDependencies.Holds`.
 -/
 
 @[expose] public section
