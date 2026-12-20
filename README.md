@@ -47,6 +47,76 @@ relational databases.
 | The least number of rows to remove so that `X → Y` holds | `defect_isLeast`, `defect_eq_zero_iff` |
 | Updating the separate table keeps the dependency; updating one flat row breaks it when another row has the same key | `holds_update_entry`, `not_holds_update_row` |
 
+## How the files fit together
+
+An arrow from `A` to `B` means that `B` imports `A`; imports already implied by another path are left
+out. Cylinders are data files written by the scripts from real documents. The three applications rest
+on `Basic`; only `Eurocode/FlatTable.lean` also needs the theory of several dependencies. `Nginx2Root`
+stands alone: it uses Mathlib only.
+
+```mermaid
+flowchart TD
+  subgraph TheoryG["One dependency"]
+    Basic["Basic<br>normalisation, Heath, Fagin"]
+    Update["Update<br>correcting a value"]
+    FastCheck["FastCheck<br>check by sorting"]
+    Approximate["Approximate<br>rows to repair"]
+  end
+  subgraph RulesG["Several dependencies"]
+    Armstrong["Armstrong<br>the three rules"]
+    Closure["Closure<br>closure algorithm, keys"]
+    BoyceCodd["BoyceCodd<br>splitting to normal form"]
+    Multivalued["Multivalued<br>Beeri, Fagin, Howard"]
+  end
+  subgraph SteelG["Eurocode: steel"]
+    Eurocode_Basic["Basic<br>BIM and analysis models"]
+    Eurocode_Steel["Steel<br>cross-section checks"]
+    Eurocode_PortalFrame["PortalFrame<br>IPE 300, S355"]
+    Eurocode_FlatTable["FlatTable<br>why three tables"]
+    Eurocode_RealIfc["RealIfc<br>a public IFC file"]
+    Eurocode_Data_RfemDemo[("Data.RfemDemo")]
+  end
+  subgraph RefineryG["Process: refinery"]
+    Process_Alkylation["Alkylation<br>balances, isomers, kinetics"]
+  end
+  subgraph SoftwareG["SBOM: software"]
+    SBOM_Basic["Basic<br>SPDX and CycloneDX"]
+    SBOM_Vex["Vex<br>vulnerability statements"]
+    SBOM_VexBridge["VexBridge<br>VEX between formats"]
+    SBOM_Nginx2Root["Nginx2Root<br>an nginx advisory"]
+    SBOM_Requests["Requests<br>the requests package"]
+    SBOM_RealDocs["RealDocs<br>Syft documents"]
+    SBOM_ToolPair["ToolPair<br>Trivy against Syft"]
+    SBOM_Data_Requests[("Data.Requests")]
+    SBOM_Data_Nginx[("Data.Nginx")]
+    SBOM_Data_NginxTrivy[("Data.NginxTrivy")]
+  end
+  Basic --> Update
+  Basic --> FastCheck
+  Basic --> Approximate
+  Basic --> Eurocode_Basic
+  Basic --> SBOM_Basic
+  Basic --> Process_Alkylation
+  Update --> Eurocode_FlatTable
+  Armstrong --> Closure
+  Closure --> BoyceCodd
+  BoyceCodd --> Multivalued
+  BoyceCodd --> Eurocode_FlatTable
+  Eurocode_Basic --> Eurocode_Steel
+  Eurocode_Basic --> Eurocode_FlatTable
+  Eurocode_Basic --> Eurocode_RealIfc
+  Eurocode_Steel --> Eurocode_PortalFrame
+  Eurocode_Data_RfemDemo --> Eurocode_RealIfc
+  SBOM_Basic --> SBOM_Requests
+  SBOM_Vex --> SBOM_VexBridge
+  SBOM_Vex --> SBOM_Requests
+  SBOM_Requests --> SBOM_RealDocs
+  SBOM_RealDocs --> SBOM_ToolPair
+  SBOM_Data_Requests --> SBOM_RealDocs
+  SBOM_Data_Nginx --> SBOM_RealDocs
+  SBOM_Data_NginxTrivy --> SBOM_ToolPair
+```
+
 ## Applications
 
 - `Eurocode/`: a BIM ↔ structural-analysis bridge, EN 1993-1-1 cross-section checks and a steel
