@@ -34,7 +34,7 @@
 % Les longs noms Lean peuvent se couper après un tiret bas ou un point.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Sources Lean, citées à un commit fixé de FunctionalDependency.
-\newcommand{\leancommit}{d8b84c304ca43699370af9baed90cfcc708d026b}
+\newcommand{\leancommit}{fff62eee006f3db4643eff39040f4c22834e2ae7}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -57,6 +57,7 @@
 \newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
 \newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
 \newcommand{\FT}[2]{\LL{Eurocode/FlatTable}{#1}{#2}}
+\newcommand{\MV}[2]{\LL{Multivalued}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \begin{document}
@@ -76,8 +77,8 @@ une autre tient une table des composants. On valide d'ordinaire la traduction d'
 l'autre par des tests sur quelques fichiers. Nous énonçons la condition sous laquelle elle ne perd
 rien, une dépendance fonctionnelle, et nous démontrons dans l'assistant de preuve Lean~4, avec la
 bibliothèque Mathlib, qu'elle est nécessaire et suffisante pour toute table, ainsi que les
-théorèmes classiques de Heath et de Fagin sur la décomposition sans perte et le théorème
-d'Armstrong sur le raisonnement avec plusieurs dépendances. Nous démontrons aussi la correction des
+théorèmes classiques de Heath et de Fagin sur la décomposition sans perte et ceux
+d'Armstrong et de Beeri, Fagin et Howard sur le raisonnement avec plusieurs dépendances. Nous démontrons aussi la correction des
 algorithmes qui en découlent : calculer les conséquences de dépendances, découper une table en forme
 normale de Boyce--Codd, compter les lignes qui contredisent une dépendance. Nous lisons ensuite la même condition
 dans trois cadres : la maquette numérique et le modèle de calcul d'un portique en acier, où les
@@ -121,10 +122,11 @@ petites~\cite{codd1970,heath1971}. Cet article fait trois choses.
   une colonne peut être déplacée dans une table séparée indexée par une autre colonne exactement
   quand la seconde détermine la première ; et, d'après le théorème de Heath, quand un attribut en
   détermine un autre, la table est la jointure des deux tables plus petites, de sorte que la
-  découper ne perd rien. Il démontre aussi les deux résultats classiques qui sont derrière : le
+  découper ne perd rien. Il démontre aussi trois résultats classiques qui sont derrière : le
   théorème de Fagin, selon lequel une dépendance multivaluée est la condition exacte d'une
-  décomposition sans perte, et le théorème d'Armstrong, selon lequel trois règles dérivent
-  exactement les dépendances qui découlent de dépendances données.
+  décomposition sans perte ; le théorème d'Armstrong, selon lequel trois règles dérivent
+  exactement les dépendances qui découlent de dépendances données ; et le théorème de Beeri, Fagin et
+  Howard, qui fait de même pour les dépendances fonctionnelles et multivaluées réunies.
 \item Il lit ces faits dans trois cadres d'ingénierie, la construction métallique
   (section~\ref{sec:eurocode}), un flux de raffinerie (section~\ref{sec:process}) et les
   nomenclatures logicielles (section~\ref{sec:data}), où chaque hypothèse d'une conversion devient
@@ -320,6 +322,69 @@ et la règle d'union réunit les deux.\footnote{L'\texttt{example} à la fin du 
 Une vérification de section, qui lit l'aire et la limite d'élasticité, ne dépend donc que du
 profilé et de la nuance. La clôture $X^+$ sert aussi aux bases de données à trouver les clés d'une
 table : $X$ est une clé quand $X^+$ contient toutes les colonnes.
+
+\subsection{Les deux sortes de dépendances ensemble}
+
+Les règles d'Armstrong traitent les dépendances fonctionnelles. Un schéma peut aussi porter des
+dépendances multivaluées, qui sont d'après le théorème de Fagin la condition exacte d'un découpage en
+deux, et les deux sortes interagissent. Supposons les colonnes en nombre fini, et notons
+$\overline{Y}$ les colonnes hors de $Y$. La dépendance $X\twoheadrightarrow Y$ est satisfaite quand,
+pour deux lignes qui coïncident sur $X$, la table contient la ligne égale à la première sur $Y$ et à la
+seconde sur $\overline{Y}$. Comme plus haut, cela revient à dire que la table se retrouve à partir de
+ses projections sur $X\cup Y$ et sur
+$X\cup\overline{Y}$.\footnote{\MV{51}{SatMulti}, \MV{56}{satMulti\_iff\_lossless}.} Beeri, Fagin et
+Howard~\cite{beeri1977} ont donné les règles à ajouter aux trois d'Armstrong :
+\begin{itemize}
+\item \emph{complément} : de $X\twoheadrightarrow Y$, on déduit $X\twoheadrightarrow\overline{Y}$ ;
+\item \emph{augmentation} : de $X\twoheadrightarrow Y$ et $Z\subseteq W$, on déduit
+  $X\cup W\twoheadrightarrow Y\cup Z$ ;
+\item \emph{transitivité} : de $X\twoheadrightarrow Y$ et $Y\twoheadrightarrow Z$, on déduit
+  $X\twoheadrightarrow Z\setminus Y$ ;
+\item \emph{du fonctionnel au multivalué} : de $X\to Y$, on déduit $X\twoheadrightarrow Y$ ;
+\item \emph{du multivalué au fonctionnel} : de $X\twoheadrightarrow Z$ et $Y\to W$, avec
+  $W\subseteq Z$ et $Y\cap Z=\emptyset$, on déduit $X\to W$.
+\end{itemize}
+
+\begin{theorem}[Beeri, Fagin et Howard~\cite{beeri1977}]\label{th:bfh}
+Soit $D$ un ensemble de dépendances fonctionnelles et multivaluées sur un nombre fini de colonnes. Une
+dépendance de l'une ou l'autre sorte se dérive de $D$ par ces huit règles si et seulement si elle est
+satisfaite dans toute table qui satisfait
+$D$.\footnote{\MV{99}{Entails}, \MV{412}{entails\_iff\_satisfies}.}
+\end{theorem}
+
+\begin{proof}
+Chaque règle préserve la satisfaction dans une table donnée : les règles sont
+correctes.\footnote{\MV{186}{satisfies\_of\_entails}.} Pour la complétude, fixons $X$. Les ensembles $Y$
+pour lesquels $X\twoheadrightarrow Y$ se dérive sont stables par complément, réunion et intersection.
+Plaçons deux colonnes dans le même bloc quand aucun de ces $Y$ ne contient l'une sans l'autre. Les
+colonnes étant en nombre fini, chaque bloc $B$ est lui-même un de ces ensembles :
+$X\twoheadrightarrow B$ se dérive.\footnote{\MV{287}{entails\_basisBlock}.} Une colonne de la clôture
+$X^+$ est seule dans son bloc.
+
+Prenons la table de toutes les lignes à valeurs vrai ou faux qui valent vrai sur $X^+$ et sont
+constantes sur chaque bloc.\footnote{\MV{314}{model}.} Elle satisfait $D$. Pour $W\to Z$ dans $D$,
+soient deux lignes qui coïncident sur $W$ et une colonne $a$ de $Z$, de bloc $B$. Si $B$ rencontre $W$,
+les lignes coïncident en une colonne de $B$, donc en $a$. Sinon, $X\twoheadrightarrow B$ et
+$W\to\{a\}$ donnent $X\to\{a\}$ par la dernière règle, et les deux lignes valent vrai en $a$. Pour
+$W\twoheadrightarrow Z$ dans $D$, la ligne égale à la première sur $Z$ et à la seconde ailleurs vaut
+vrai sur $X^+$. Elle est constante sur un bloc $B$ qui rencontre $W$, car les deux lignes coïncident
+sur tout $B$. Elle l'est aussi sur un bloc qui ne rencontre pas $W$ : les règles donnent alors
+$X\twoheadrightarrow Z\cap B$, si bien que $Z$ contient $B$ tout entier ou n'en contient aucune colonne.
+
+Supposons maintenant $X\to Y$ satisfaite dans cette table. La ligne partout vraie et la ligne vraie
+exactement sur $X^+$ coïncident sur $X$, donc sur $Y$ : ainsi $Y\subseteq X^+$, et $X\to Y$ se dérive.
+Supposons plutôt $X\twoheadrightarrow Y$ satisfaite, et soit $a$ une colonne de $Y$, de bloc $B$. Si
+$a$ est dans $X^+$, alors $B=\{a\}\subseteq Y$. Sinon, la ligne partout vraie et la ligne fausse
+exactement sur $B$ coïncident sur $X$ ; la ligne égale à la première sur $Y$ et à la seconde ailleurs
+est dans la table et vaut vrai en $a$, donc sur tout $B$, ce qui impose $B\subseteq Y$. Donc $Y$ est une
+réunion de blocs, et $X\twoheadrightarrow Y$ se
+dérive.\footnote{\MV{405}{entails\_of\_satisfies}.}
+\end{proof}
+
+Quand $D$ ne contient que des dépendances fonctionnelles, les règles supplémentaires n'en donnent
+aucune nouvelle qui soit fonctionnelle : les trois d'Armstrong les dérivent
+toutes.\footnote{\MV{418}{entails\_functional\_iff\_derives}.} C'est le cas des applications qui suivent,
+où le théorème~\ref{th:bfh} ne sert pas.
 
 \subsection{Calculer, découper, réparer, mettre à jour}
 
@@ -995,12 +1060,15 @@ vérifié un petit système de bases de données ; Benzaken, Contejean et
 Dumbrava~\cite{benzaken2014} ont formalisé le modèle relationnel avec ses requêtes, démontré que les
 règles d'Armstrong sont correctes et complètes, et démontré la correction du \emph{chase}, une
 procédure qui infère des dépendances plus générales ; la thèse de Dumbrava~\cite{dumbrava2016} y
-ajoute des règles d'inférence pour les dépendances multivaluées. Ces bibliothèques vont beaucoup plus
+ajoute les règles des dépendances multivaluées et en démontre la correction, la complétude n'étant
+démontrée que pour les dépendances fonctionnelles. Ces bibliothèques vont beaucoup plus
 loin que la nôtre sur les requêtes. Notre preuve du théorème d'Armstrong suit la même idée que la
 leur, une table de deux lignes qui coïncident exactement sur $X^+$ ; elle ne suppose pas que les
-colonnes sont en nombre fini, contrairement à la preuve en Coq. Nous n'avons trouvé aucune
-formalisation de la décomposition en forme normale de Boyce--Codd, ni aucun de ces résultats en Lean,
-mais notre recherche n'est pas exhaustive. Aucun de ces travaux n'applique la théorie à des données
+colonnes sont en nombre fini, contrairement à la preuve en Coq. En Lean, le dépôt
+lithoglyph~\cite{lithoglyph} démontre le théorème de Heath pour des tables dont les colonnes sont
+nommées par des chaînes de caractères, et définit les formes normales. Nous n'avons trouvé, dans aucun
+de ces systèmes, de formalisation de la décomposition en forme normale de Boyce--Codd avec sa preuve,
+ni du théorème de complétude de Beeri, Fagin et Howard, mais notre recherche n'est pas exhaustive. Aucun de ces travaux n'applique la théorie à des données
 d'ingénierie.
 
 \emph{Coût.} Écrire les preuves demande de connaître Lean et Mathlib. Les preuves des applications
@@ -1116,6 +1184,9 @@ relationships}, dans\,: Information Processing~74 (Proc.\ IFIP Congress), North-
 580--583.
 \bibitem{fagin1977} R.~Fagin, \emph{Multivalued dependencies and a new normal form for relational
 databases}, ACM Transactions on Database Systems 2 (1977), 262--278, \doi{10.1145/320557.320571}.
+\bibitem{beeri1977} C.~Beeri, R.~Fagin, J.~H.~Howard, \emph{A complete axiomatization for functional
+and multivalued dependencies in database relations}, Proc.\ 1977 ACM SIGMOD, 47--61,
+\doi{10.1145/509404.509414}.
 \bibitem{beeri1979} C.~Beeri, P.~A.~Bernstein, \emph{Computational problems related to the design
 of normal form relational schemas}, ACM Transactions on Database Systems 4(1) (1979) 30--59,
 \doi{10.1145/320064.320066}.
@@ -1131,6 +1202,8 @@ relational data model}, ESOP 2014, LNCS 8410, 189--208, \doi{10.1007/978-3-642-5
 \bibitem{dumbrava2016} S.~Dumbrava, \emph{A Coq formalization of relational and deductive databases
 -- and a mechanization of Datalog}, th\`ese de doctorat, Universit\'e Paris-Saclay, 2016,
 \url{https://theses.hal.science/tel-01534575v1}.
+\bibitem{lithoglyph} hyperpolymath, \emph{lithoglyph}, fichier \texttt{normalizer/lean/FunDep.lean},
+\url{https://github.com/hyperpolymath/lithoglyph}, December 2026.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface
 specification v1.1 (version 3.11, 10~mai 2011),
 \url{https://www.colan.org/specifications/thermodynamics-and-physical-properties-interface-specification-v1-1/}.

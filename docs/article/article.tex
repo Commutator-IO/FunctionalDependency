@@ -31,7 +31,7 @@
 % Long Lean names may break after an underscore or a dot.
 \newcommand{\brkus}{\textunderscore\allowbreak}
 % Lean sources, cited at a fixed commit of FunctionalDependency.
-\newcommand{\leancommit}{d8b84c304ca43699370af9baed90cfcc708d026b}
+\newcommand{\leancommit}{fff62eee006f3db4643eff39040f4c22834e2ae7}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
@@ -54,6 +54,7 @@
 \newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
 \newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
 \newcommand{\FT}[2]{\LL{Eurocode/FlatTable}{#1}{#2}}
+\newcommand{\MV}[2]{\LL{Multivalued}{#1}{#2}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \title{When can a table be split without loss?\\Functional dependencies in Lean, with three
@@ -73,8 +74,8 @@ materials repeats the name of a package on every line, another keeps a table of 
 translation between the two shapes is usually validated by tests on a few files. We state the
 condition under which it loses nothing, a functional dependency, and prove in the Lean~4 proof
 assistant, with the Mathlib library, that it is necessary and sufficient for every table, together
-with the classical theorems of Heath and Fagin on lossless decomposition and Armstrong's
-theorem on reasoning with several dependencies. The algorithms that follow from them, for computing
+with the classical theorems of Heath and Fagin on lossless decomposition and those of Armstrong and of
+Beeri, Fagin and Howard on reasoning with several dependencies. The algorithms that follow from them, for computing
 the consequences of dependencies, splitting a table into Boyce--Codd normal form and counting the
 rows that violate a dependency, are proved correct as well. We then read the same condition in three
 settings: the building information model and the structural analysis model of a steel portal
@@ -115,10 +116,11 @@ table may be split into smaller ones~\cite{codd1970,heath1971}. This article doe
   and proves the two facts that matter in practice (Section~\ref{sec:fd}): a column can be moved
   to a separate table keyed by another column exactly when the second determines the first; and,
   by Heath's theorem, when one attribute determines another the table is the join of the two
-  smaller tables, so splitting it loses nothing. It also proves the two classical results behind
+  smaller tables, so splitting it loses nothing. It also proves three classical results behind
   these: Fagin's theorem, by which a multivalued dependency is the exact condition for a lossless
-  split, and Armstrong's theorem, by which three rules derive exactly the dependencies that follow
-  from given ones.
+  split; Armstrong's theorem, by which three rules derive exactly the dependencies that follow
+  from given ones; and the theorem of Beeri, Fagin and Howard, which does the same for functional and
+  multivalued dependencies together.
 \item It reads these facts in three engineering settings, structural steel
   (Section~\ref{sec:eurocode}), a refinery stream (Section~\ref{sec:process}) and software bills
   of materials (Section~\ref{sec:data}), where each assumption of a conversion becomes a statement
@@ -297,6 +299,64 @@ union rule combines the two.\footnote{The \texttt{example} at the end of the Arm
 check on a cross-section, which reads the area and the yield strength, therefore depends only on
 the profile and the grade. The closure $X^+$ is also what databases compute to find the keys of a
 table: $X$ is a key when $X^+$ contains every column.
+
+\subsection{Both kinds of dependency together}
+
+Armstrong's rules handle functional dependencies. A schema may also carry multivalued ones, which
+Fagin's theorem makes the exact condition for a split in two, and the two kinds interact. Let the
+table have a finite set of columns, and write $\overline{Y}$ for the columns outside $Y$. The
+dependency $X\twoheadrightarrow Y$ holds when, for any two rows that agree on $X$, the table contains
+the row equal to the first on $Y$ and to the second on $\overline{Y}$. As before, this says that the
+table is recovered from its projections on $X\cup Y$ and on
+$X\cup\overline{Y}$.\footnote{\MV{51}{SatMulti}, \MV{56}{satMulti\_iff\_lossless}.} Beeri, Fagin and
+Howard~\cite{beeri1977} gave the rules to add to Armstrong's three:
+\begin{itemize}
+\item \emph{complement}: from $X\twoheadrightarrow Y$, infer $X\twoheadrightarrow\overline{Y}$;
+\item \emph{augmentation}: from $X\twoheadrightarrow Y$ and $Z\subseteq W$, infer
+  $X\cup W\twoheadrightarrow Y\cup Z$;
+\item \emph{transitivity}: from $X\twoheadrightarrow Y$ and $Y\twoheadrightarrow Z$, infer
+  $X\twoheadrightarrow Z\setminus Y$;
+\item \emph{from functional to multivalued}: from $X\to Y$, infer $X\twoheadrightarrow Y$;
+\item \emph{from multivalued to functional}: from $X\twoheadrightarrow Z$ and $Y\to W$, with
+  $W\subseteq Z$ and $Y\cap Z=\emptyset$, infer $X\to W$.
+\end{itemize}
+
+\begin{theorem}[Beeri, Fagin and Howard~\cite{beeri1977}]\label{th:bfh}
+Let $D$ be a set of functional and multivalued dependencies over finitely many columns. A dependency
+of either kind can be derived from $D$ by these eight rules if and only if it holds in every table
+that satisfies all of $D$.\footnote{\MV{99}{Entails}, \MV{412}{entails\_iff\_satisfies}.}
+\end{theorem}
+
+\begin{proof}
+Each rule preserves satisfaction in a given table, so the rules are
+sound.\footnote{\MV{186}{satisfies\_of\_entails}.} For completeness, fix $X$. The sets $Y$ for which
+$X\twoheadrightarrow Y$ can be derived are closed under complement, union and intersection. Put two
+columns in the same block when no such $Y$ contains one without the other. The columns are finite in
+number, so each block $B$ is itself such a set: $X\twoheadrightarrow B$ can be
+derived.\footnote{\MV{287}{entails\_basisBlock}.} A column of the closure $X^+$ is alone in its block.
+
+Take the table of all rows with entries true or false that are true on $X^+$ and constant on each
+block.\footnote{\MV{314}{model}.} It satisfies $D$. For $W\to Z$ in $D$, let two rows agree on $W$ and
+let $a$ be a column of $Z$, with block $B$. If $B$ meets $W$, the rows agree at a column of $B$, hence
+at $a$. If not, $X\twoheadrightarrow B$ and $W\to\{a\}$ give $X\to\{a\}$ by the last rule, and both rows
+are true at $a$. For $W\twoheadrightarrow Z$ in $D$, the row made of the first on $Z$ and the second
+elsewhere is true on $X^+$; it is constant on a block $B$ that meets $W$, since the two rows agree on
+all of $B$, and on a block that does not, since the rules then give $X\twoheadrightarrow Z\cap B$, so
+that $Z$ contains all of $B$ or none of it.
+
+Now suppose $X\to Y$ holds in this table. The row true everywhere and the row true exactly on $X^+$
+agree on $X$, hence on $Y$, so $Y\subseteq X^+$ and $X\to Y$ can be derived. Suppose instead that
+$X\twoheadrightarrow Y$ holds, and let $a$ be a column of $Y$ with block $B$. If $a$ is in $X^+$, then
+$B=\{a\}\subseteq Y$. Otherwise the row true everywhere and the row false exactly on $B$ agree on $X$;
+the row equal to the first on $Y$ and to the second elsewhere is in the table and true at $a$, so it is
+true on all of $B$, which forces $B\subseteq Y$. Thus $Y$ is a union of blocks, and
+$X\twoheadrightarrow Y$ can be derived.\footnote{\MV{405}{entails\_of\_satisfies}.}
+\end{proof}
+
+When $D$ contains only functional dependencies, the additional rules give no new functional
+one: Armstrong's three already derive them
+all.\footnote{\MV{418}{entails\_functional\_iff\_derives}.} This is the case of the applications below,
+which do not use Theorem~\ref{th:bfh}.
 
 \subsection{Computing, splitting, repairing, updating}
 
@@ -901,11 +961,14 @@ Armstrong's 1974 paper in Mizar in 2002. In Coq, Malecha et al.~\cite{malecha201
 database system, and Benzaken, Contejean and Dumbrava~\cite{benzaken2014} formalised the relational
 model with its queries, proved Armstrong's rules sound and complete, and proved sound the chase, a
 procedure that infers more general dependencies; Dumbrava's thesis~\cite{dumbrava2016} adds
-inference rules for multivalued dependencies. These libraries go much further than ours on queries.
+the rules for multivalued dependencies and proves them sound, with completeness for functional
+dependencies only. These libraries go much further than ours on queries.
 Our proof of Armstrong's theorem follows the same idea as theirs, a table of two rows that agree
 exactly on $X^+$; it does not assume that the columns are finite in number, which the Coq proof does.
-We found no formalisation of the decomposition into Boyce--Codd normal form, nor any of these results in
-Lean, but our search was not exhaustive. None of the works above applies the theory to engineering
+In Lean, the repository lithoglyph~\cite{lithoglyph} proves Heath's theorem for tables whose columns
+are named by character strings, and defines the normal forms. We found no formalisation, in any of
+these systems, of the decomposition into Boyce--Codd normal form with its proof, nor of the
+completeness theorem of Beeri, Fagin and Howard, but our search was not exhaustive. None of the works above applies the theory to engineering
 data.
 
 \emph{Cost.} Writing the proofs requires familiarity with Lean and Mathlib. The proofs of the
@@ -1014,6 +1077,9 @@ relationships}, in: Information Processing~74 (Proc.\ IFIP Congress), North-Holl
 580--583.
 \bibitem{fagin1977} R.~Fagin, \emph{Multivalued dependencies and a new normal form for relational
 databases}, ACM Transactions on Database Systems 2 (1977), 262--278, \doi{10.1145/320557.320571}.
+\bibitem{beeri1977} C.~Beeri, R.~Fagin, J.~H.~Howard, \emph{A complete axiomatization for functional
+and multivalued dependencies in database relations}, Proc.\ 1977 ACM SIGMOD, 47--61,
+\doi{10.1145/509404.509414}.
 \bibitem{beeri1979} C.~Beeri, P.~A.~Bernstein, \emph{Computational problems related to the design
 of normal form relational schemas}, ACM Transactions on Database Systems 4(1) (1979) 30--59,
 \doi{10.1145/320064.320066}.
@@ -1029,6 +1095,8 @@ relational data model}, ESOP 2014, LNCS 8410, 189--208, \doi{10.1007/978-3-642-5
 \bibitem{dumbrava2016} S.~Dumbrava, \emph{A Coq formalization of relational and deductive databases
 -- and a mechanization of Datalog}, PhD thesis, Universit\'e Paris-Saclay, 2016,
 \url{https://theses.hal.science/tel-01534575v1}.
+\bibitem{lithoglyph} hyperpolymath, \emph{lithoglyph}, file \texttt{normalizer/lean/FunDep.lean},
+\url{https://github.com/hyperpolymath/lithoglyph}, December 2026.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface
 specification v1.1 (version 3.11, 10~May 2011),
 \url{https://www.colan.org/specifications/thermodynamics-and-physical-properties-interface-specification-v1-1/}.
