@@ -6,6 +6,7 @@ Authors: Michel Hua
 module
 
 public import FunctionalDependency.Basic
+public import FunctionalDependency.Armstrong
 public import FunctionalDependency.SBOM.Basic
 public import FunctionalDependency.Eurocode.Steel
 public import FunctionalDependency.Eurocode.PortalFrame

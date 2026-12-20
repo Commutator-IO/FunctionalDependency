@@ -22,7 +22,7 @@ databases rest.
   determines the second is the join of its projections on the first two and on the first and
   third. Without the dependency the join can add rows (`exists_join_proj_ne`), and the
   dependency is not necessary (`join_proj_univ`, `not_fd_univ`): the exact condition is a
-  multivalued dependency (Fagin, 1977), not formalised here.
+  multivalued dependency (Fagin, 1977): `join_proj_eq_iff_mvd`.
 
 `check` decides the dependency on a finite list of rows (`check_iff`).
 
@@ -172,6 +172,32 @@ theorem join_proj_univ :
 /-- …although its first attribute does not determine the second. -/
 theorem not_fd_univ : ¬ FD (Set.univ : Set (Unit × Bool × Bool)) :=
   fun h ↦ Bool.false_ne_true (h () false false true false trivial trivial)
+
+/-- The multivalued dependency from the first attribute to the second: whenever two rows share
+the first attribute, swapping their third attributes gives rows of the relation. -/
+def MVD (T : Set (α × β × γ)) : Prop :=
+  ∀ a b c b' c', (a, b, c) ∈ T → (a, b', c') ∈ T → (a, b, c') ∈ T
+
+theorem mvd_of_fd {T : Set (α × β × γ)} (h : FD T) : MVD T := by
+  intro a b c b' c' h₁ h₂
+  obtain rfl := h a b c b' c' h₁ h₂
+  exact h₂
+
+/-- **Fagin's theorem.** A relation is the join of its two projections exactly when the
+multivalued dependency holds. -/
+theorem join_proj_eq_iff_mvd {T : Set (α × β × γ)} :
+    join (projAB T) (projAC T) = T ↔ MVD T := by
+  constructor
+  · intro h a b c b' c' h₁ h₂
+    have hj : (a, b, c') ∈ join (projAB T) (projAC T) := ⟨⟨c, h₁⟩, ⟨b', h₂⟩⟩
+    rwa [h] at hj
+  · intro h
+    refine Set.Subset.antisymm ?_ (subset_join_proj T)
+    rintro ⟨a, b, c⟩ ⟨⟨c', hc'⟩, ⟨b', hb'⟩⟩
+    exact h a b c' b' c hc' hb'
+
+theorem mvd_univ : MVD (Set.univ : Set (Unit × Bool × Bool)) :=
+  fun _ _ _ _ _ _ _ ↦ trivial
 
 end Heath
 
