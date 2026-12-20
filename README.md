@@ -165,7 +165,11 @@ python3 -I scripts/fdcheck.py data/alkylation/feed.csv --balance nu --key formul
 
 The tool is outside the proofs: the Lean files prove that the checks are the right ones (when
 they pass the split loses nothing, when they fail no split is correct), not that the script runs
-them correctly. Tests: `python3 -I -m unittest discover -s tests`, with `FDCHECK_IFC` set to the
+them correctly. CI compares the two: `scripts/fdcheck_cases.py` writes every table of at most four
+rows on two keys and two values, 1,000 random CSV tables and the tables of the real files above,
+with the answers of `fdcheck`, and `scripts/CompareFdcheck.lean` runs `check` and `checkFast`,
+proved correct in Lean, on the same rows. Any disagreement, on the answer or on the offending keys,
+fails the build. This tests the dependency check, not the parsing of IFC and SBOM files. Tests: `python3 -I -m unittest discover -s tests`, with `FDCHECK_IFC` set to the
 IFC file for its test.
 
 ## Build

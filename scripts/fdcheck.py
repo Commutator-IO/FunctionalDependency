@@ -14,7 +14,8 @@ check passes and 1 otherwise, so that the tool can gate a pipeline.
 
 The tool is outside the proofs, as the parsing scripts are: it reads the files with
 `scripts/ifc_to_lean.py` and `scripts/sbom_to_lean.py`, and its own code is not verified. The
-Lean files prove that the checks are the right ones, not that this script runs them correctly.
+Lean files prove that the checks are the right ones, not that this script runs them correctly;
+CI compares its dependency check with the one proved in Lean (`scripts/CompareFdcheck.lean`).
 Standard library only.
 """
 import argparse
