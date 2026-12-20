@@ -37,6 +37,11 @@
 \newcommand{\leancommit}{fff62eee006f3db4643eff39040f4c22834e2ae7}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
+% The general theory, in Lean Pool, project RelationalDependencies, at the merge of PR 1458.
+\newcommand{\poolcommit}{091ca8721dc31a5f823b5b33af8b6d26095d67ea}
+\newcommand{\LP}[3]{\href{https://github.com/LeanPool/lean-pool/blob/\poolcommit/LeanPool/RelationalDependencies/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
+% The examples kept here after the theory moved to Lean Pool.
+\newcommand{\excommit}{df68cfe9c043d1f73ddc3b7d13c9534698a5f062}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
 \newcommand{\SB}[2]{\LL{SBOM/Basic}{#1}{#2}}
 \newcommand{\RQ}[2]{\LL{SBOM/Requests}{#1}{#2}}
@@ -50,14 +55,16 @@
 \newcommand{\EP}[2]{\LL{Eurocode/PortalFrame}{#1}{#2}}
 \newcommand{\RI}[2]{\LL{Eurocode/RealIfc}{#1}{#2}}
 \newcommand{\AK}[2]{\LL{Process/Alkylation}{#1}{#2}}
-\newcommand{\AR}[2]{\LL{Armstrong}{#1}{#2}}
-\newcommand{\CL}[2]{\LL{Closure}{#1}{#2}}
-\newcommand{\BC}[2]{\LL{BoyceCodd}{#1}{#2}}
-\newcommand{\FC}[2]{\LL{FastCheck}{#1}{#2}}
-\newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
+\newcommand{\AR}[2]{\LP{Armstrong}{#1}{#2}}
+\newcommand{\CL}[2]{\LP{Closure}{#1}{#2}}
+\newcommand{\BC}[2]{\LP{BoyceCodd}{#1}{#2}}
+\newcommand{\FC}[2]{\LP{FastCheck}{#1}{#2}}
+\newcommand{\AP}[2]{\LP{Approximate}{#1}{#2}}
+\newcommand{\PB}[2]{\LP{Basic}{#1}{#2}}
 \newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
 \newcommand{\FT}[2]{\LL{Eurocode/FlatTable}{#1}{#2}}
-\newcommand{\MV}[2]{\LL{Multivalued}{#1}{#2}}
+\newcommand{\MV}[2]{\LP{Multivalued}{#1}{#2}}
+\newcommand{\EX}[2]{\href{\repo/blob/\excommit/FunctionalDependency/Examples.lean\#L#1}{\texttt{\let\_\brkus#2}}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \begin{document}
@@ -167,8 +174,10 @@ en Lean du théorème de complétude de Beeri, Fagin et Howard, dont nous n'avon
 antérieure.
 
 Les théorèmes, et tous les énoncés munis d'une note qui renvoie au code, sont démontrés en
-Lean~4~\cite{lean4} avec Mathlib~\cite{mathlib} pour seule dépendance ; la note mène à la preuve, à un commit
-fixé du dépôt. Les résultats sur le corpus de la section~\ref{sec:tool} viennent d'un script et ne sont pas
+Lean~4~\cite{lean4} avec Mathlib~\cite{mathlib}. La théorie générale des dépendances, d'abord écrite dans
+ce dépôt, se trouve maintenant dans lean-pool, projet \texttt{RelationalDependencies}~\cite{leanpoolrd}, que
+le dépôt importe ; les applications et les exemples restent dans le dépôt. La note mène à la preuve, à un
+commit fixé de lean-pool pour la théorie générale et du dépôt pour le reste. Les résultats sur le corpus de la section~\ref{sec:tool} viennent d'un script et ne sont pas
 démontrés. Une preuve vérifiée par Lean vaut pour
 toute entrée qui satisfait ses hypothèses, et pas seulement pour les fichiers essayés.
 
@@ -183,16 +192,16 @@ de la ligne~$r$.
 
 \begin{definition}
 Soient $X$ et $Y$ deux colonnes d'une table de lignes $R$. La \emph{dépendance fonctionnelle}
-$X\to Y$\footnote{\BA{50}{Holds}.} est satisfaite quand deux lignes qui ont la même valeur de $X$
+$X\to Y$\footnote{\PB{36}{Holds}.} est satisfaite quand deux lignes qui ont la même valeur de $X$
 ont la même valeur de $Y$ :
 \[\forall r,s\in R,\qquad X(r)=X(s)\ \Longrightarrow\ Y(r)=Y(s).\]
 \end{definition}
 
 De façon équivalente, $Y$ est une fonction de $X$ : il existe une application $f$ telle que
-$Y(r)=f(X(r))$ pour toute ligne.\footnote{\BA{57}{holds\_iff\_exists\_comp} ; Mathlib appelle
+$Y(r)=f(X(r))$ pour toute ligne.\footnote{\PB{43}{holds\_iff\_exists\_comp} ; Mathlib appelle
 cela \texttt{Function.FactorsThrough}.}
 Une colonne sans valeur répétée, comme un identifiant, détermine toutes les autres
-colonnes.\footnote{\BA{63}{holds\_of\_injective}.} $X$ et $Y$ peuvent réunir plusieurs colonnes :
+colonnes.\footnote{\PB{49}{holds\_of\_injective}.} $X$ et $Y$ peuvent réunir plusieurs colonnes :
 le couple (profilé, nuance) est une colonne dont les valeurs sont des couples.
 
 \begin{example}\label{ex:parts}
@@ -224,7 +233,7 @@ ligne de matériau sert à au moins une pièce, pour que la table n'invente rien
 référence d'une pièce redonne le nom de son matériau et sa masse volumique.
 
 \begin{theorem}\label{th:norm}
-Soient $X$ et $Y$ des colonnes d'une table de lignes $R$.\footnote{\BA{68}{exists\_normalization\_iff}.}
+Soient $X$ et $Y$ des colonnes d'une table de lignes $R$.\footnote{\PB{54}{exists\_normalization\_iff\_holds}.}
 Il existe un ensemble $M$ (les lignes de la nouvelle table), une référence $\kappa\colon R\to M$
 de chaque ligne vers une ligne de $M$, et deux colonnes $d\colon M\to\operatorname{values}(X)$ et
 $v\colon M\to\operatorname{values}(Y)$ telles que
@@ -249,7 +258,7 @@ le même nom et des masses volumiques différentes, et la dépendance tombe dans
 certaines lignes ne servent pas, un matériau qu'aucune pièce n'utilise n'a pas de place dans la
 table plate, et il se perd quand on rejoint les tables. La nouvelle table est de plus unique :
 deux choix de $M$ sont en bijection, de façon compatible avec les
-noms.\footnote{\BA{92}{exists\_equiv\_range}.}
+noms.\footnote{\PB{70}{exists\_equiv\_range}.}
 
 \subsection{Découper une table en deux : le théorème de Heath}
 
@@ -284,13 +293,13 @@ et les lignes fautives montrent ce qu'il faut corriger dans la source.
 
 Savoir si $X\to Y$ est satisfaite dans une table finie est décidable. La
 définition donne un test quadratique, qui compare toutes les paires de lignes, que Lean exécute et
-dont il démontre la correction :\footnote{\BA{108}{check}, \BA{111}{check\_iff}.} sur les lignes
+dont il démontre la correction :\footnote{\PB{86}{check}, \PB{89}{check\_iff}.} sur les lignes
 $(355,7850)$, $(355,7850)$, $(235,7850)$ il répond vrai, et sur $(355,7850)$, $(355,7800)$ faux.
 En pratique on regroupe les lignes par valeur de $X$, au moyen d'un tri ou d'une table de hachage,
 et l'on cherche un groupe qui porte deux valeurs de $Y$ ; cela prend un temps $O(n\log n)$, ou
 $O(n)$ en moyenne, et c'est ce que fait le script de la section~\ref{sec:tool}. Lean démontre aussi que trier les lignes et
 comparer seulement les voisines donne la même réponse que comparer toutes les
-paires ;\footnote{\FC{79}{checkFast\_eq\_check}.} les temps de calcul ne sont pas formalisés. Les groupes fautifs
+paires ;\footnote{\FC{81}{checkFast\_eq\_check}.} les temps de calcul ne sont pas formalisés. Les groupes fautifs
 sont exactement les lignes qu'un utilisateur doit corriger.
 
 \section{Un portique en acier : maquette numérique et calcul de structure}
@@ -712,7 +721,7 @@ dépendance fonctionnelle elle-même, parmi les barres qui donnent un profilé, 
 fichier, une maison d'exemple où le nom \texttt{30mm\_Square} désigne un
 rectangle sur 13 barres et un contour quelconque sur 5 ; normaliser ce fichier en une table des
 profilés obligerait à choisir entre les deux ; il faudrait corriger au moins 5~barres
-sur~18.\footnote{\AP{119}{defect\_thirteen\_five}.} Les 20 paires de nomenclatures, d'\texttt{alpine} à
+sur~18.\footnote{\EX{64}{defect\_thirteen\_five}.} Les 20 paires de nomenclatures, d'\texttt{alpine} à
 \texttt{traefik} et de 1 à 349 composants, se comportent toutes comme la paire \texttt{nginx} de
 la section~\ref{sec:data} : les deux dépendances fonctionnelles sont satisfaites, les arêtes de
 dépendance concordent, et l'image elle-même est la seule URL de paquet listée uniquement dans
@@ -787,7 +796,8 @@ et les lignes qu'il laisse de côté.
 
 \paragraph{Disponibilité du code.} Les sources Lean, le script \texttt{fdcheck} et ses tests sont
 disponibles à l'adresse \url{https://github.com/Commutator-IO/FunctionalDependency}, sous licence
-Apache~2.0.
+Apache~2.0 ; la théorie générale est dans lean-pool, projet \texttt{RelationalDependencies}~\cite{leanpoolrd},
+sous la même licence.
 
 \paragraph{Déclaration d'usage de l'IA générative.} Pendant la préparation de ce travail, l'auteur
 a utilisé Claude (Anthropic) pour écrire du code Lean et rédiger des parties du texte. Après
@@ -802,7 +812,8 @@ publication.
 
 La vérification de la section~\ref{sec:fd} traite une dépendance à la fois. Cette annexe donne les résultats
 classiques pour plusieurs : la condition exacte d'un découpage, les règles qui dérivent des dépendances à
-partir d'autres, et les algorithmes. Tout est démontré en Lean.
+partir d'autres, et les algorithmes. Tout est démontré en Lean : les résultats généraux dans lean-pool, projet
+\texttt{RelationalDependencies}~\cite{leanpoolrd}, le reste dans le dépôt.
 
 \subsection{La condition exacte d'un découpage}
 
@@ -847,27 +858,27 @@ ensembles de colonnes $X,Y,Z$ :
 \end{itemize}
 Ici une table est un ensemble de lignes, une ligne donne une valeur à chaque colonne, et $X\to Y$
 est satisfaite quand deux lignes qui coïncident sur toutes les colonnes de $X$ coïncident sur
-toutes celles de $Y$.\footnote{\AR{48}{Sat}, \AR{70}{Derives}.}
+toutes celles de $Y$.\footnote{\AR{69}{Sat}, \AR{91}{Derives}.}
 
 \begin{theorem}[Armstrong~\cite{armstrong1974}]\label{th:armstrong}
 Soit $F$ un ensemble de dépendances fonctionnelles. Une dépendance $X\to Y$ se dérive de $F$ par
 les trois règles si et seulement si elle est satisfaite dans toute table qui satisfait toutes les
-dépendances de $F$.\footnote{\AR{153}{derives\_iff\_sat}.}
+dépendances de $F$.\footnote{\AR{176}{derives\_iff\_sat}.}
 \end{theorem}
 
 \begin{proof}
 Les règles sont correctes : chacune préserve la satisfaction dans une table donnée, donc, par
 récurrence sur la dérivation, toute dépendance dérivée est satisfaite partout où $F$
-l'est.\footnote{\AR{79}{sat\_of\_derives}.} Pour la complétude, appelons \emph{clôture} $X^+$
+l'est.\footnote{\AR{100}{sat\_of\_derives}.} Pour la complétude, appelons \emph{clôture} $X^+$
 l'ensemble des colonnes $a$ telles que $X\to\{a\}$ se dérive ; une dérivation de $X\to Y$ existe
 exactement quand $Y\subseteq X^+$, grâce à la règle d'union, elle-même dérivée des trois
-règles.\footnote{\AR{88}{Derives.union}, \AR{116}{derives\_iff\_subset\_closure}.} Prenons
+règles.\footnote{\AR{109}{Derives.union}, \AR{137}{derives\_iff\_subset\_closure}.} Prenons
 maintenant la table à deux lignes qui coïncident exactement sur les colonnes de $X^+$. Toute
 dépendance $W\to Z$ de $F$ y est satisfaite : si les lignes coïncident sur $W$, alors
 $W\subseteq X^+$, donc $X\to W$ puis $X\to Z$ se dérivent, et $Z\subseteq X^+$. Si $X\to Y$ est
 satisfaite dans toute table qui satisfait $F$, elle l'est dans celle-ci ; les lignes coïncident
 sur $X\subseteq X^+$, donc sur $Y$, d'où $Y\subseteq X^+$, et $X\to Y$ se
-dérive.\footnote{\AR{126}{derives\_of\_sat}.}
+dérive.\footnote{\AR{148}{derives\_of\_sat}.}
 \end{proof}
 
 Dans l'exemple de l'acier, la réflexivité donne (profilé, nuance) $\to$ profilé, la transitivité
@@ -886,7 +897,7 @@ $\overline{Y}$ les colonnes hors de $Y$. La dépendance $X\twoheadrightarrow Y$ 
 pour deux lignes qui coïncident sur $X$, la table contient la ligne égale à la première sur $Y$ et à la
 seconde sur $\overline{Y}$. Comme plus haut, cela revient à dire que la table se retrouve à partir de
 ses projections sur $X\cup Y$ et sur
-$X\cup\overline{Y}$.\footnote{\MV{51}{SatMulti}, \MV{56}{satMulti\_iff\_lossless}.} Beeri, Fagin et
+$X\cup\overline{Y}$.\footnote{\MV{56}{SatMulti}, \MV{61}{satMulti\_iff\_lossless}.} Beeri, Fagin et
 Howard~\cite{beeri1977} ont donné les règles à ajouter aux trois d'Armstrong :
 \begin{itemize}
 \item \emph{complément} : de $X\twoheadrightarrow Y$, on déduit $X\twoheadrightarrow\overline{Y}$ ;
@@ -903,20 +914,20 @@ Howard~\cite{beeri1977} ont donné les règles à ajouter aux trois d'Armstrong 
 Soit $D$ un ensemble de dépendances fonctionnelles et multivaluées sur un nombre fini de colonnes. Une
 dépendance de l'une ou l'autre sorte se dérive de $D$ par ces huit règles si et seulement si elle est
 satisfaite dans toute table qui satisfait
-$D$.\footnote{\MV{99}{Entails}, \MV{412}{entails\_iff\_satisfies}.}
+$D$.\footnote{\MV{105}{Entails}, \MV{418}{entails\_iff\_satisfies}.}
 \end{theorem}
 
 \begin{proof}
 Chaque règle préserve la satisfaction dans une table donnée : les règles sont
-correctes.\footnote{\MV{186}{satisfies\_of\_entails}.} Pour la complétude, fixons $X$. Les ensembles $Y$
+correctes.\footnote{\MV{192}{satisfies\_of\_entails}.} Pour la complétude, fixons $X$. Les ensembles $Y$
 pour lesquels $X\twoheadrightarrow Y$ se dérive sont stables par complément, réunion et intersection.
 Plaçons deux colonnes dans le même bloc quand aucun de ces $Y$ ne contient l'une sans l'autre. Les
 colonnes étant en nombre fini, chaque bloc $B$ est lui-même un de ces ensembles :
-$X\twoheadrightarrow B$ se dérive.\footnote{\MV{287}{entails\_basisBlock}.} Une colonne de la clôture
+$X\twoheadrightarrow B$ se dérive.\footnote{\MV{293}{entails\_basisBlock}.} Une colonne de la clôture
 $X^+$ est seule dans son bloc.
 
 Prenons la table de toutes les lignes à valeurs vrai ou faux qui valent vrai sur $X^+$ et sont
-constantes sur chaque bloc.\footnote{\MV{314}{model}.} Elle satisfait $D$. Pour $W\to Z$ dans $D$,
+constantes sur chaque bloc.\footnote{\MV{320}{model}.} Elle satisfait $D$. Pour $W\to Z$ dans $D$,
 soient deux lignes qui coïncident sur $W$ et une colonne $a$ de $Z$, de bloc $B$. Si $B$ rencontre $W$,
 les lignes coïncident en une colonne de $B$, donc en $a$. Sinon, $X\twoheadrightarrow B$ et
 $W\to\{a\}$ donnent $X\to\{a\}$ par la dernière règle, et les deux lignes valent vrai en $a$. Pour
@@ -932,12 +943,12 @@ $a$ est dans $X^+$, alors $B=\{a\}\subseteq Y$. Sinon, la ligne partout vraie et
 exactement sur $B$ coïncident sur $X$ ; la ligne égale à la première sur $Y$ et à la seconde ailleurs
 est dans la table et vaut vrai en $a$, donc sur tout $B$, ce qui impose $B\subseteq Y$. Donc $Y$ est une
 réunion de blocs, et $X\twoheadrightarrow Y$ se
-dérive.\footnote{\MV{405}{entails\_of\_satisfies}.}
+dérive.\footnote{\MV{411}{entails\_of\_satisfies}.}
 \end{proof}
 
 Quand $D$ ne contient que des dépendances fonctionnelles, les règles supplémentaires n'en donnent
 aucune nouvelle qui soit fonctionnelle : les trois d'Armstrong les dérivent
-toutes.\footnote{\MV{418}{entails\_functional\_iff\_derives}.} C'est le cas des trois nomenclatures,
+toutes.\footnote{\MV{424}{entails\_functional\_iff\_derives}.} C'est le cas des trois nomenclatures,
 où le théorème~\ref{th:bfh} ne sert pas.
 
 \subsection{Calculer, découper, réparer, mettre à jour}
@@ -945,9 +956,9 @@ où le théorème~\ref{th:bfh} ne sert pas.
 \emph{Calculer une clôture.} Un algorithme donne la clôture $X^+$~\cite{beeri1979} : on part de $X$
 et, tant qu'une dépendance $W\to Z$ de $F$ a $W$ dans l'ensemble courant mais pas $Z$, on ajoute $Z$.
 Chaque dépendance sert au plus une fois, donc l'algorithme s'arrête, et il renvoie exactement
-$X^+$.\footnote{\CL{42}{attrClosure}, \CL{128}{mem\_attrClosure\_iff}.} On peut alors décider par le
+$X^+$.\footnote{\CL{43}{attrClosure}, \CL{129}{mem\_attrClosure\_iff}.} On peut alors décider par le
 calcul si une dépendance découle d'autres dépendances, et si un ensemble de colonnes suffit à
-identifier une ligne.\footnote{\CL{122}{derives\_iff\_subset\_attrClosure}, \CL{139}{isSuperkey\_iff}.}
+identifier une ligne.\footnote{\CL{123}{derives\_iff\_subset\_attrClosure}, \CL{140}{isSuperkey\_iff}.}
 Avec profilé $\to$ aire et nuance $\to$ limite d'élasticité, la clôture de (profilé, nuance) contient
 l'aire et la limite d'élasticité, et celle du profilé seul ne contient pas la limite d'élasticité.
 
@@ -961,7 +972,7 @@ Cette procédure s'arrête. Chaque partie obtenue est en forme normale de Boyce-
 est dans une partie, et les parties ne perdent rien : dans toute table qui satisfait $F$, si une
 ligne coïncide sur chaque partie avec une ligne de la table, elle coïncide sur $S$ tout entier avec
 une même ligne de la table.\footnote{\BC{74}{decompose}, \BC{100}{bcnf\_of\_mem\_decompose},
-\BC{120}{exists\_mem\_decompose}, \BC{161}{lossless\_decompose}.}
+\BC{120}{exists\_mem\_decompose}, \BC{156}{lossless\_decompose}.}
 \end{theorem}
 
 \begin{proof}
@@ -986,7 +997,7 @@ Le théorème ne dit rien des dépendances de $F$ à cheval sur deux parties : l
 à retirer pour qu'elle soit satisfaite sur les autres~\cite{kivinen1995}. Le meilleur choix garde,
 pour chaque valeur de $X$, les lignes qui portent sa valeur de $Y$ la plus fréquente, et le défaut
 est nul exactement quand la dépendance est
-satisfaite.\footnote{\AP{89}{defect\_isLeast}, \AP{101}{defect\_eq\_zero\_iff}.} Le défaut mesure à
+satisfaite.\footnote{\AP{91}{defect\_isLeast}, \AP{103}{defect\_eq\_zero\_iff}.} Le défaut mesure à
 quelle distance un fichier se trouve d'être convertible, alors que la vérification répond seulement
 par oui ou non.
 
@@ -1178,6 +1189,9 @@ Fundamentals 8(1), 1969, 114--123, \url{https://doi.org/10.1021/i160029a019}.
 {\NoAutoSpacing doi:10.1145/3372885.3373824}.
 \bibitem{leanpool} LeanPool, \emph{lean-pool}, module \texttt{BondGraphs},
 \url{https://github.com/LeanPool/lean-pool/tree/14aa6ad3f20a345dfcd308390a80279ed7679ca4/LeanPool/BondGraphs}.
+\bibitem{leanpoolrd} LeanPool, \emph{lean-pool}, projet \texttt{RelationalDependencies}, intégré le
+20~décembre 2026,
+\url{https://github.com/LeanPool/lean-pool/tree/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies}.
 \bibitem{lean4} L.~de~Moura, S.~Ullrich, \emph{The Lean~4 Theorem Prover and Programming
 Language}, CADE-28, LNCS, 2021, 625--635, {\NoAutoSpacing doi:10.1007/978-3-030-79876-5\_37}.
 \bibitem{cra2024} Regulation (EU) 2024/2847 of the European Parliament and of the Council of

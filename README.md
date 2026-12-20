@@ -1,9 +1,11 @@
 # FunctionalDependency
 
 When can a table be split in two without losing or inventing data? Exactly when a functional
-dependency holds. This repository proves that in Lean 4, for every table, with
-[Mathlib](https://github.com/leanprover-community/mathlib4) as the only dependency, and applies it
-to structural engineering, software bills of materials and a refinery stream.
+dependency holds. This repository proves that in Lean 4, for every table, and applies it to
+structural engineering, software bills of materials and a refinery stream. It depends on
+[Mathlib](https://github.com/leanprover-community/mathlib4) and on
+[lean-pool](https://github.com/LeanPool/lean-pool/tree/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies), project `RelationalDependencies`, which holds the general theory, first written
+here.
 
 ## The idea
 
@@ -26,47 +28,55 @@ relational databases.
 
 ## The general theorem
 
-`FunctionalDependency/Basic.lean`, Mathlib alone:
+The general theory is in lean-pool at commit `091ca87`, project
+[`RelationalDependencies`](https://github.com/LeanPool/lean-pool/tree/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies) (namespace `LeanPool.RelationalDependencies`), a Lake dependency;
+only its modules are built, not the rest of lean-pool. This repository keeps what lean-pool does
+not have: `FunctionalDependency/Basic.lean` (Heath's and Fagin's theorems on three attributes, and
+`exists_normalization_iff`, the form of the normalisation theorem that the applications use),
+`Update.lean` and `Examples.lean` (the steel members, the sample house of the corpus).
 
-| Statement | Lean |
-|---|---|
-| A separate table keyed injectively by `X`, with every entry used, exists iff `X → Y` | `exists_normalization_iff` |
-| That table is unique up to a unique bijection | `exists_equiv_range` |
-| `X → Y` iff `Y` is a function of `X` (Mathlib's `Function.FactorsThrough`) | `holds_iff_exists_comp`, `holds_iff_factorsThrough` |
-| Heath (1971): if `A → B`, a relation on `A, B, C` is the join of its projections on `A, B` and `A, C` | `join_proj_eq_of_fd` |
-| Without the dependency the join can add rows | `exists_join_proj_ne` |
-| The dependency is sufficient, not necessary, for a lossless join | `join_proj_univ`, `not_fd_univ` |
-| Fagin (1977): a relation is the join of its projections iff the multivalued dependency `A ↠ B` holds | `join_proj_eq_iff_mvd`, `mvd_of_fd` |
-| Armstrong (1974): reflexivity, augmentation and transitivity derive exactly the dependencies that hold in every relation satisfying the given ones | `Armstrong.derives_iff_sat`, `sat_of_derives`, `derives_of_sat` |
-| `X → Y` is derived iff `Y` lies in the closure of `X` | `Armstrong.derives_iff_subset_closure` |
-| The closure algorithm is correct, so implication between dependencies and superkeys are decidable | `Armstrong.mem_attrClosure_iff`, `derives_iff_subset_attrClosure`, `isSuperkey_iff` |
-| Boyce–Codd: splitting along violations stops, gives parts in normal form that cover the schema, and loses nothing | `Armstrong.decompose`, `bcnf_of_mem_decompose`, `exists_mem_decompose`, `lossless_decompose` |
-| Beeri, Fagin and Howard's rules derive exactly the functional and multivalued dependencies that hold in every relation satisfying the given ones | `Armstrong.satisfies_of_entails`, `entails_of_satisfies`, `entails_iff_satisfies` |
-| The flat table of steel members splits into sections, materials and bars, all in normal form, and loses nothing | `Eurocode.violates_profile`, `bcnf_bars`, `BimModel.lossless_tables` |
-| Sorting by key and comparing neighbours gives the same answer as comparing every pair | `checkFast_eq_check` |
-| The least number of rows to remove so that `X → Y` holds | `defect_isLeast`, `defect_eq_zero_iff` |
-| Updating the separate table keeps the dependency; updating one flat row breaks it when another row has the same key | `holds_update_entry`, `not_holds_update_row` |
+| Statement | Lean | File |
+|---|---|---|
+| A separate table keyed injectively by `X`, with every entry used, exists iff `X → Y` | `exists_normalization_iff_holds`; here `exists_normalization_iff` | [Basic](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Basic.lean); `Basic` |
+| That table is unique up to a unique bijection | `exists_equiv_range` | [Basic](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Basic.lean) |
+| `X → Y` iff `Y` is a function of `X` (Mathlib's `Function.FactorsThrough`) | `holds_iff_exists_comp`, `holds_iff_factorsThrough` | [Basic](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Basic.lean) |
+| Heath (1971): if `A → B`, a relation on `A, B, C` is the join of its projections on `A, B` and `A, C` | `join_proj_eq_of_fd` | `Basic` |
+| Without the dependency the join can add rows | `exists_join_proj_ne` | `Basic` |
+| The dependency is sufficient, not necessary, for a lossless join | `join_proj_univ`, `not_fd_univ` | `Basic` |
+| Fagin (1977): a relation is the join of its projections iff the multivalued dependency `A ↠ B` holds | `join_proj_eq_iff_mvd`, `mvd_of_fd` | `Basic` |
+| Armstrong (1974): reflexivity, augmentation and transitivity derive exactly the dependencies that hold in every relation satisfying the given ones | `derives_iff_sat`, `sat_of_derives`, `derives_of_sat` | [Armstrong](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Armstrong.lean) |
+| `X → Y` is derived iff `Y` lies in the closure of `X` | `derives_iff_subset_closure` | [Armstrong](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Armstrong.lean) |
+| The closure algorithm is correct, so implication between dependencies and superkeys are decidable | `mem_attrClosure_iff`, `derives_iff_subset_attrClosure`, `isSuperkey_iff` | [Closure](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Closure.lean) |
+| Boyce–Codd: splitting along violations stops, gives parts in normal form that cover the schema, and loses nothing | `decompose`, `bcnf_of_mem_decompose`, `exists_mem_decompose`, `lossless_decompose` | [BoyceCodd](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/BoyceCodd.lean) |
+| Beeri, Fagin and Howard's rules derive exactly the functional and multivalued dependencies that hold in every relation satisfying the given ones | `satisfies_of_entails`, `entails_of_satisfies`, `entails_iff_satisfies` | [Multivalued](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Multivalued.lean) |
+| The flat table of steel members splits into sections, materials and bars, all in normal form, and loses nothing | `Eurocode.violates_profile`, `bcnf_bars`, `BimModel.lossless_tables` | `Eurocode/FlatTable` |
+| Sorting by key and comparing neighbours gives the same answer as comparing every pair | `checkFast_eq_check` | [FastCheck](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/FastCheck.lean) |
+| The least number of rows to remove so that `X → Y` holds | `defect_isLeast`, `defect_eq_zero_iff` | [Approximate](https://github.com/LeanPool/lean-pool/blob/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies/Approximate.lean) |
+| Updating the separate table keeps the dependency; updating one flat row breaks it when another row has the same key | `holds_update_entry`, `not_holds_update_row` | `Update` |
 
 ## How the files fit together
 
 An arrow from `A` to `B` means that `B` imports `A`; imports already implied by another path are left
-out. Cylinders are data files written by the scripts from real documents. The three applications rest
-on `Basic`; only `Eurocode/FlatTable.lean` also needs the theory of several dependencies. `Nginx2Root`
-stands alone: it uses Mathlib only.
+out. Cylinders are data files written by the scripts from real documents; the modules of the
+`lean-pool` box are those of lean-pool's `RelationalDependencies`, the others are in this repository.
+The three applications rest on `Basic`; only `Eurocode/FlatTable.lean` also needs the theory of several
+dependencies. `Nginx2Root` stands alone: it uses Mathlib only.
 
 ```mermaid
 flowchart TD
-  subgraph TheoryG["One dependency"]
-    Basic["Basic<br>normalisation, Heath, Fagin"]
-    Update["Update<br>correcting a value"]
+  subgraph PoolG["lean-pool: RelationalDependencies"]
+    LP_Basic["Basic<br>normalisation, check"]
     FastCheck["FastCheck<br>check by sorting"]
     Approximate["Approximate<br>rows to repair"]
-  end
-  subgraph RulesG["Several dependencies"]
     Armstrong["Armstrong<br>the three rules"]
     Closure["Closure<br>closure algorithm, keys"]
     BoyceCodd["BoyceCodd<br>splitting to normal form"]
     Multivalued["Multivalued<br>Beeri, Fagin, Howard"]
+  end
+  subgraph TheoryG["Kept here"]
+    Basic["Basic<br>Heath, Fagin"]
+    Update["Update<br>correcting a value"]
+    Examples["Examples<br>steel members"]
   end
   subgraph SteelG["Eurocode: steel"]
     Eurocode_Basic["Basic<br>BIM and analysis models"]
@@ -91,16 +101,19 @@ flowchart TD
     SBOM_Data_Nginx[("Data.Nginx")]
     SBOM_Data_NginxTrivy[("Data.NginxTrivy")]
   end
-  Basic --> Update
-  Basic --> FastCheck
-  Basic --> Approximate
+  LP_Basic --> Basic
+  LP_Basic --> Update
+  LP_Basic --> FastCheck
+  LP_Basic --> Approximate
   Basic --> Eurocode_Basic
   Basic --> SBOM_Basic
   Basic --> Process_Alkylation
   Update --> Eurocode_FlatTable
   Armstrong --> Closure
+  Armstrong --> Multivalued
   Closure --> BoyceCodd
-  BoyceCodd --> Multivalued
+  Closure --> Examples
+  Approximate --> Examples
   BoyceCodd --> Eurocode_FlatTable
   Eurocode_Basic --> Eurocode_Steel
   Eurocode_Basic --> Eurocode_FlatTable
@@ -175,8 +188,11 @@ IFC file for its test.
 ## Build
 
 `lake build`, then `lake env lean --run scripts/CheckAxioms.lean FunctionalDependency
-FunctionalDependency`, which fails if any theorem depends on an axiom other than `propext`,
-`Classical.choice` and `Quot.sound`. The CI runs both.
+FunctionalDependency LeanPool.RelationalDependencies`, which fails if any theorem of this repository
+or of the lean-pool project it imports depends on an axiom other than `propext`, `Classical.choice`
+and `Quot.sound`. The CI runs both. `lake build` fetches lean-pool and TauCeti, which lean-pool
+requires, but builds only the modules of `RelationalDependencies` that are imported, with
+Mathlib's compiled cache.
 
 ## Related work
 

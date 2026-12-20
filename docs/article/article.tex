@@ -34,6 +34,11 @@
 \newcommand{\leancommit}{fff62eee006f3db4643eff39040f4c22834e2ae7}
 \newcommand{\repo}{https://github.com/Commutator-IO/FunctionalDependency}
 \newcommand{\LL}[3]{\href{\repo/blob/\leancommit/FunctionalDependency/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
+% The general theory, in Lean Pool, project RelationalDependencies, at the merge of PR 1458.
+\newcommand{\poolcommit}{091ca8721dc31a5f823b5b33af8b6d26095d67ea}
+\newcommand{\LP}[3]{\href{https://github.com/LeanPool/lean-pool/blob/\poolcommit/LeanPool/RelationalDependencies/#1.lean\#L#2}{\texttt{\let\_\brkus#3}}}
+% The examples kept here after the theory moved to Lean Pool.
+\newcommand{\excommit}{df68cfe9c043d1f73ddc3b7d13c9534698a5f062}
 \newcommand{\BA}[2]{\LL{Basic}{#1}{#2}}
 \newcommand{\SB}[2]{\LL{SBOM/Basic}{#1}{#2}}
 \newcommand{\RQ}[2]{\LL{SBOM/Requests}{#1}{#2}}
@@ -47,14 +52,16 @@
 \newcommand{\EP}[2]{\LL{Eurocode/PortalFrame}{#1}{#2}}
 \newcommand{\RI}[2]{\LL{Eurocode/RealIfc}{#1}{#2}}
 \newcommand{\AK}[2]{\LL{Process/Alkylation}{#1}{#2}}
-\newcommand{\AR}[2]{\LL{Armstrong}{#1}{#2}}
-\newcommand{\CL}[2]{\LL{Closure}{#1}{#2}}
-\newcommand{\BC}[2]{\LL{BoyceCodd}{#1}{#2}}
-\newcommand{\FC}[2]{\LL{FastCheck}{#1}{#2}}
-\newcommand{\AP}[2]{\LL{Approximate}{#1}{#2}}
+\newcommand{\AR}[2]{\LP{Armstrong}{#1}{#2}}
+\newcommand{\CL}[2]{\LP{Closure}{#1}{#2}}
+\newcommand{\BC}[2]{\LP{BoyceCodd}{#1}{#2}}
+\newcommand{\FC}[2]{\LP{FastCheck}{#1}{#2}}
+\newcommand{\AP}[2]{\LP{Approximate}{#1}{#2}}
+\newcommand{\PB}[2]{\LP{Basic}{#1}{#2}}
 \newcommand{\UP}[2]{\LL{Update}{#1}{#2}}
 \newcommand{\FT}[2]{\LL{Eurocode/FlatTable}{#1}{#2}}
-\newcommand{\MV}[2]{\LL{Multivalued}{#1}{#2}}
+\newcommand{\MV}[2]{\LP{Multivalued}{#1}{#2}}
+\newcommand{\EX}[2]{\href{\repo/blob/\excommit/FunctionalDependency/Examples.lean\#L#1}{\texttt{\let\_\brkus#2}}}
 \newcommand{\doi}[1]{doi:\href{https://doi.org/#1}{#1}}
 
 \title{Converting a bill of materials without loss:\\three engineering fields, checked in Lean}
@@ -155,7 +162,10 @@ check run on public files. The appendix adds a Lean proof of the completeness th
 Howard, of which we found no earlier formalisation.
 
 The theorems, and every statement that carries a footnote to the code, are proved in Lean~4~\cite{lean4}
-with Mathlib~\cite{mathlib} as the only dependency; the footnote links to the proof at a fixed commit. The
+with Mathlib~\cite{mathlib}. The general theory of dependencies, first written in this repository, is now
+in lean-pool, project \texttt{RelationalDependencies}~\cite{leanpoolrd}, which the repository imports;
+the applications and the examples stay in the repository. The footnote links to the proof at a fixed
+commit, of lean-pool for the general theory and of the repository otherwise. The
 results on the corpus of Section~\ref{sec:tool} come from a script and are not proved. A proof checked by Lean
 holds for every input that meets its hypotheses, not only for the files that were tried.
 
@@ -169,15 +179,15 @@ function from rows to values: $\textit{grade}(r)$ is the grade of row~$r$.
 
 \begin{definition}
 Let $X$ and $Y$ be two columns of a table with rows $R$. The \emph{functional dependency}
-$X\to Y$\footnote{\BA{50}{Holds}.} holds when any two rows with the same value of $X$ have the same value of $Y$:
+$X\to Y$\footnote{\PB{36}{Holds}.} holds when any two rows with the same value of $X$ have the same value of $Y$:
 \[\forall r,s\in R,\qquad X(r)=X(s)\ \Longrightarrow\ Y(r)=Y(s).\]
 \end{definition}
 
 Equivalently, $Y$ is a function of $X$: there is a map $f$ with $Y(r)=f(X(r))$ for every
-row.\footnote{\BA{57}{holds\_iff\_exists\_comp}; Mathlib calls this
+row.\footnote{\PB{43}{holds\_iff\_exists\_comp}; Mathlib calls this
 \texttt{Function.FactorsThrough}.}
 A column with no repeated value, such as an identifier, determines every other
-column.\footnote{\BA{63}{holds\_of\_injective}.} $X$ and $Y$ may be several columns at once: the pair
+column.\footnote{\PB{49}{holds\_of\_injective}.} $X$ and $Y$ may be several columns at once: the pair
 (profile, grade) is one column whose values are pairs.
 
 \begin{example}\label{ex:parts}
@@ -207,7 +217,7 @@ distinct, so that a name finds one row; every material row is used by some part,
 invents nothing; and following a part's reference gives back its material name and its density.
 
 \begin{theorem}\label{th:norm}
-Let $X$ and $Y$ be columns of a table with rows $R$.\footnote{\BA{68}{exists\_normalization\_iff}.} There are a set $M$ (the rows of the new
+Let $X$ and $Y$ be columns of a table with rows $R$.\footnote{\PB{54}{exists\_normalization\_iff\_holds}.} There are a set $M$ (the rows of the new
 table), a reference $\kappa\colon R\to M$ from each row to a row of $M$, and two columns
 $d\colon M\to\operatorname{values}(X)$ and $v\colon M\to\operatorname{values}(Y)$ such that
 \begin{itemize}
@@ -229,7 +239,7 @@ The proof shows where each requirement is used. Without distinct names, two rows
 the same name and different densities, and the dependency fails in the joined table. Without every
 row used, a material that no part uses has nowhere to go in the flat table, and is lost when the
 tables are joined back. The new table is moreover unique: any two choices of $M$ are in bijection,
-compatibly with the names.\footnote{\BA{92}{exists\_equiv\_range}.}
+compatibly with the names.\footnote{\PB{70}{exists\_equiv\_range}.}
 
 \subsection{Splitting a table in two: Heath's theorem}
 
@@ -260,12 +270,12 @@ the converter does, and the offending rows show what has to be fixed in the sour
 
 Whether $X\to Y$ holds in a finite table is decidable. The definition gives a
 quadratic test, comparing every pair of rows, which Lean runs and proves
-correct:\footnote{\BA{108}{check}, \BA{111}{check\_iff}.} on the rows $(355,7850)$, $(355,7850)$, $(235,7850)$ it
+correct:\footnote{\PB{86}{check}, \PB{89}{check\_iff}.} on the rows $(355,7850)$, $(355,7850)$, $(235,7850)$ it
 answers true, and on $(355,7850)$, $(355,7800)$ false. In practice one groups the rows by $X$, with
 a sort or a hash map, and looks for a group with two values of $Y$; that takes $O(n\log n)$ or
 expected $O(n)$ time and is what the script of Section~\ref{sec:tool} does. Lean also proves that
 sorting the rows and comparing neighbours only gives the same answer as comparing every
-pair;\footnote{\FC{79}{checkFast\_eq\_check}.} the running times are not formalised. The offending groups
+pair;\footnote{\FC{81}{checkFast\_eq\_check}.} the running times are not formalised. The offending groups
 are exactly the rows a user has to correct.
 
 \section{A steel portal frame: BIM and structural analysis}
@@ -648,7 +658,7 @@ No material in any file states a strength: 24 of the 25 files fail that check, a
 material at all. The strength has to be added on the analysis side. As for the functional dependency
 itself, among the bars that do give a profile it fails in a single file, a sample house where the name \texttt{30mm\_Square} denotes a rectangle on
 13 bars and an arbitrary outline on 5; normalising that file into a profile table would have to
-choose between them; at least 5 of the 18 bars would have to be corrected.\footnote{\AP{119}{defect\_thirteen\_five}.} The 20 pairs of bills, from \texttt{alpine} to \texttt{traefik} and from 1 to
+choose between them; at least 5 of the 18 bars would have to be corrected.\footnote{\EX{64}{defect\_thirteen\_five}.} The 20 pairs of bills, from \texttt{alpine} to \texttt{traefik} and from 1 to
 349 components, all behave as the \texttt{nginx} pair of Section~\ref{sec:data}: both functional
 dependencies hold, the dependency edges agree, and the image itself is the one package URL listed
 only in SPDX.
@@ -713,7 +723,8 @@ written differently by two tools, as with the package URL. A converter should th
 the keys that carry two values, the attributes that are absent, and the lines that it drops.
 
 \paragraph{Code availability.} The Lean sources, the \texttt{fdcheck} script and its tests are at
-\url{https://github.com/Commutator-IO/FunctionalDependency}, under the Apache~2.0 licence.
+\url{https://github.com/Commutator-IO/FunctionalDependency}, under the Apache~2.0 licence; the general
+theory is in lean-pool, project \texttt{RelationalDependencies}~\cite{leanpoolrd}, under the same licence.
 
 \paragraph{Declaration of generative AI use.} During the preparation of this work the author used
 Claude (Anthropic) to write Lean code and to draft parts of the text. After using this tool, the
@@ -727,7 +738,8 @@ takes full responsibility for the content of the publication.
 
 The check of Section~\ref{sec:fd} handles one dependency at a time. This appendix gives the classical
 results for several: the exact condition for a split, the rules that derive dependencies from others, and
-the algorithms. Everything is proved in Lean.
+the algorithms. Everything is proved in Lean: the general results in lean-pool, project
+\texttt{RelationalDependencies}~\cite{leanpoolrd}, the rest in the repository.
 
 \subsection{The exact condition for a split}
 
@@ -768,26 +780,26 @@ answered such questions with three rules~\cite{armstrong1974}. For sets of colum
 \item \emph{transitivity}: from $X\to Y$ and $Y\to Z$, infer $X\to Z$.
 \end{itemize}
 Here a table is a set of rows, a row gives a value to every column, and $X\to Y$ holds when two
-rows that agree on all columns of $X$ agree on all columns of $Y$.\footnote{\AR{48}{Sat},
-\AR{70}{Derives}.}
+rows that agree on all columns of $X$ agree on all columns of $Y$.\footnote{\AR{69}{Sat},
+\AR{91}{Derives}.}
 
 \begin{theorem}[Armstrong~\cite{armstrong1974}]\label{th:armstrong}
 Let $F$ be a set of functional dependencies. A dependency $X\to Y$ can be derived from $F$ by
 the three rules if and only if it holds in every table that satisfies all of
-$F$.\footnote{\AR{153}{derives\_iff\_sat}.}
+$F$.\footnote{\AR{176}{derives\_iff\_sat}.}
 \end{theorem}
 
 \begin{proof}
 The rules are sound: each preserves satisfaction in a given table, so by induction on the
-derivation every derived dependency holds wherever $F$ holds.\footnote{\AR{79}{sat\_of\_derives}.}
+derivation every derived dependency holds wherever $F$ holds.\footnote{\AR{100}{sat\_of\_derives}.}
 For completeness, call the \emph{closure} $X^+$ the set of columns $a$ such that $X\to\{a\}$ can be
 derived; a derivation of $X\to Y$ exists exactly when $Y\subseteq X^+$, using the union rule, itself
-derived from the three.\footnote{\AR{88}{Derives.union}, \AR{116}{derives\_iff\_subset\_closure}.}
+derived from the three.\footnote{\AR{109}{Derives.union}, \AR{137}{derives\_iff\_subset\_closure}.}
 Now take the table with two rows that agree exactly on the columns of $X^+$. A dependency
 $W\to Z$ of $F$ holds in it: if the rows agree on $W$, then $W\subseteq X^+$, so $X\to W$ and then
 $X\to Z$ are derived, and $Z\subseteq X^+$. If $X\to Y$ holds in every table satisfying $F$, it holds
 in this one; the rows agree on $X\subseteq X^+$, hence on $Y$, so $Y\subseteq X^+$ and $X\to Y$ is
-derived.\footnote{\AR{126}{derives\_of\_sat}.}
+derived.\footnote{\AR{148}{derives\_of\_sat}.}
 \end{proof}
 
 In the steel example, reflexivity gives (profile, grade) $\to$ profile, transitivity with
@@ -805,7 +817,7 @@ table have a finite set of columns, and write $\overline{Y}$ for the columns out
 dependency $X\twoheadrightarrow Y$ holds when, for any two rows that agree on $X$, the table contains
 the row equal to the first on $Y$ and to the second on $\overline{Y}$. As before, this says that the
 table is recovered from its projections on $X\cup Y$ and on
-$X\cup\overline{Y}$.\footnote{\MV{51}{SatMulti}, \MV{56}{satMulti\_iff\_lossless}.} Beeri, Fagin and
+$X\cup\overline{Y}$.\footnote{\MV{56}{SatMulti}, \MV{61}{satMulti\_iff\_lossless}.} Beeri, Fagin and
 Howard~\cite{beeri1977} gave the rules to add to Armstrong's three:
 \begin{itemize}
 \item \emph{complement}: from $X\twoheadrightarrow Y$, infer $X\twoheadrightarrow\overline{Y}$;
@@ -821,19 +833,19 @@ Howard~\cite{beeri1977} gave the rules to add to Armstrong's three:
 \begin{theorem}[Beeri, Fagin and Howard~\cite{beeri1977}]\label{th:bfh}
 Let $D$ be a set of functional and multivalued dependencies over finitely many columns. A dependency
 of either kind can be derived from $D$ by these eight rules if and only if it holds in every table
-that satisfies all of $D$.\footnote{\MV{99}{Entails}, \MV{412}{entails\_iff\_satisfies}.}
+that satisfies all of $D$.\footnote{\MV{105}{Entails}, \MV{418}{entails\_iff\_satisfies}.}
 \end{theorem}
 
 \begin{proof}
 Each rule preserves satisfaction in a given table, so the rules are
-sound.\footnote{\MV{186}{satisfies\_of\_entails}.} For completeness, fix $X$. The sets $Y$ for which
+sound.\footnote{\MV{192}{satisfies\_of\_entails}.} For completeness, fix $X$. The sets $Y$ for which
 $X\twoheadrightarrow Y$ can be derived are closed under complement, union and intersection. Put two
 columns in the same block when no such $Y$ contains one without the other. The columns are finite in
 number, so each block $B$ is itself such a set: $X\twoheadrightarrow B$ can be
-derived.\footnote{\MV{287}{entails\_basisBlock}.} A column of the closure $X^+$ is alone in its block.
+derived.\footnote{\MV{293}{entails\_basisBlock}.} A column of the closure $X^+$ is alone in its block.
 
 Take the table of all rows with entries true or false that are true on $X^+$ and constant on each
-block.\footnote{\MV{314}{model}.} It satisfies $D$. For $W\to Z$ in $D$, let two rows agree on $W$ and
+block.\footnote{\MV{320}{model}.} It satisfies $D$. For $W\to Z$ in $D$, let two rows agree on $W$ and
 let $a$ be a column of $Z$, with block $B$. If $B$ meets $W$, the rows agree at a column of $B$, hence
 at $a$. If not, $X\twoheadrightarrow B$ and $W\to\{a\}$ give $X\to\{a\}$ by the last rule, and both rows
 are true at $a$. For $W\twoheadrightarrow Z$ in $D$, the row made of the first on $Z$ and the second
@@ -847,12 +859,12 @@ $X\twoheadrightarrow Y$ holds, and let $a$ be a column of $Y$ with block $B$. If
 $B=\{a\}\subseteq Y$. Otherwise the row true everywhere and the row false exactly on $B$ agree on $X$;
 the row equal to the first on $Y$ and to the second elsewhere is in the table and true at $a$, so it is
 true on all of $B$, which forces $B\subseteq Y$. Thus $Y$ is a union of blocks, and
-$X\twoheadrightarrow Y$ can be derived.\footnote{\MV{405}{entails\_of\_satisfies}.}
+$X\twoheadrightarrow Y$ can be derived.\footnote{\MV{411}{entails\_of\_satisfies}.}
 \end{proof}
 
 When $D$ contains only functional dependencies, the additional rules give no new functional
 one: Armstrong's three already derive them
-all.\footnote{\MV{418}{entails\_functional\_iff\_derives}.} This is the case of the three bills,
+all.\footnote{\MV{424}{entails\_functional\_iff\_derives}.} This is the case of the three bills,
 which do not use Theorem~\ref{th:bfh}.
 
 \subsection{Computing, splitting, repairing, updating}
@@ -860,9 +872,9 @@ which do not use Theorem~\ref{th:bfh}.
 \emph{Computing a closure.} The closure $X^+$ is found by an algorithm~\cite{beeri1979}: start from
 $X$, and as long as some dependency $W\to Z$ of $F$ has $W$ inside the current set but not $Z$, add
 $Z$. Each dependency is used at most once, so the algorithm stops, and it returns exactly
-$X^+$.\footnote{\CL{42}{attrClosure}, \CL{128}{mem\_attrClosure\_iff}.} Whether a dependency follows from
+$X^+$.\footnote{\CL{43}{attrClosure}, \CL{129}{mem\_attrClosure\_iff}.} Whether a dependency follows from
 others, and whether a set of columns is enough to identify a row, can then be decided by
-computation.\footnote{\CL{122}{derives\_iff\_subset\_attrClosure}, \CL{139}{isSuperkey\_iff}.} With
+computation.\footnote{\CL{123}{derives\_iff\_subset\_attrClosure}, \CL{140}{isSuperkey\_iff}.} With
 profile $\to$ area and grade $\to$ yield strength, the closure of (profile, grade) contains the area
 and the yield strength, and that of the profile alone does not contain the yield strength.
 
@@ -876,7 +888,7 @@ This procedure stops. Every part it returns is in Boyce--Codd normal form, every
 part, and the parts lose nothing: in any table that satisfies $F$, if a row agrees on each part
 with some row of the table, it agrees on all of $S$ with a single row of the
 table.\footnote{\BC{74}{decompose}, \BC{100}{bcnf\_of\_mem\_decompose}, \BC{120}{exists\_mem\_decompose},
-\BC{161}{lossless\_decompose}.}
+\BC{156}{lossless\_decompose}.}
 \end{theorem}
 
 \begin{proof}
@@ -899,7 +911,7 @@ require joining the parts again, a known limit of this normal form.
 \emph{Repairing a table.} When $X\to Y$ fails, its \emph{defect} is the least number of rows to remove
 so that it holds on the others~\cite{kivinen1995}. The best choice keeps, for each value of $X$, the
 rows that carry its most frequent value of $Y$, and the defect is zero exactly when the dependency
-holds.\footnote{\AP{89}{defect\_isLeast}, \AP{101}{defect\_eq\_zero\_iff}.} The defect measures how far a
+holds.\footnote{\AP{91}{defect\_isLeast}, \AP{103}{defect\_eq\_zero\_iff}.} The defect measures how far a
 file is from being convertible, while the check only answers yes or no.
 
 \emph{Updating.} In the separate table, changing the value attached to a key changes it for every row
@@ -1071,6 +1083,9 @@ Fundamentals 8(1), 1969, 114--123, \url{https://doi.org/10.1021/i160029a019}.
 doi:10.1145/3372885.3373824.
 \bibitem{leanpool} LeanPool, \emph{lean-pool}, module \texttt{BondGraphs},
 \url{https://github.com/LeanPool/lean-pool/tree/14aa6ad3f20a345dfcd308390a80279ed7679ca4/LeanPool/BondGraphs}.
+\bibitem{leanpoolrd} LeanPool, \emph{lean-pool}, project \texttt{RelationalDependencies}, merged on
+20~December 2026,
+\url{https://github.com/LeanPool/lean-pool/tree/091ca8721dc31a5f823b5b33af8b6d26095d67ea/LeanPool/RelationalDependencies}.
 \bibitem{lean4} L.~de~Moura, S.~Ullrich, \emph{The Lean~4 Theorem Prover and Programming
 Language}, CADE-28, LNCS, 2021, 625--635, doi:10.1007/978-3-030-79876-5\_37.
 \bibitem{cra2024} Regulation (EU) 2024/2847 of the European Parliament and of the Council of
