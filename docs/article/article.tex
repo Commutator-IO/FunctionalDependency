@@ -117,8 +117,8 @@ exactly, and every assumption of the encoding with it.
 
 \subsection{Tables and dependencies}
 
-Think of a table as a set of rows, each row having a value in each column. In Lean a column is a
-function from rows to values: \texttt{grade}~$r$ is the grade of row~$r$.
+Think of a table as a set of rows, each row having a value in each column. A column is then a
+function from rows to values: $\textit{grade}(r)$ is the grade of row~$r$.
 
 \begin{definition}
 Let $X$ and $Y$ be two columns of a table with rows $R$. The \emph{functional dependency}
@@ -357,7 +357,7 @@ member depends only on its profile and grade names.\footnote{\ES{99}{BimModel.bi
   \node[align=center,font=\footnotesize] at (0,-2.6) {IPE 300, S355\\$A=5381$ mm$^2$};
 \end{scope}
 \end{tikzpicture}
-\caption{The portal frame of \texttt{PortalFrame.lean}: two columns and a beam in IPE~300, S355,
+\caption{The portal frame: two columns and a beam in IPE~300, S355,
 and a cladding panel. The loads are illustrative design values for cross-section checks, not the
 result of an analysis of the frame.}
 \label{fig:portal}
@@ -394,9 +394,9 @@ share a library.
 \paragraph{A real IFC file.} The same check runs on an actual export. We took the example
 model that Dlubal Software publishes, under the MIT licence, with the client library of its
 structural analysis program RFEM~6~\cite{dlubal}: an IFC4 file with 39 bars and one surface. A
-short script (\texttt{scripts/ifc\_to\_lean.py}) writes its materials, profiles and bars as Lean
-data, pinned by the file's SHA-256, and every statement below is checked by the Lean kernel on
-that data. Each profile name determines the cross-section area, and each material name the Young
+short script copies its materials, profiles and bars into the proofs, pinned by the file's
+SHA-256, so that every statement below is proved on that data.\footnote{The script is
+\texttt{scripts/ifc\_to\_lean.py}; the data are in \texttt{Eurocode/Data/RfemDemo.lean}.} Each profile name determines the cross-section area, and each material name the Young
 modulus, so the section and material tables of the analysis model exist.\footnote{\RI{159}{profileFD\_data},
 \RI{165}{gradeFD\_data}, \RI{262}{bim\_exists\_tables}.} The file has 18 bars in steel S235 and
 24 bars described as columns.\footnote{\RI{126}{count\_steel}, \RI{120}{count\_columns}.} It
@@ -528,7 +528,7 @@ two states whose difference has no group component.
 The EU Cyber Resilience Act requires a software bill of materials in a machine-readable
 format covering at least top-level dependencies (Annex~I, Part~II, point~1~\cite{cra2024}). Two
 formats are in use, SPDX~\cite{spdx} and CycloneDX~\cite{cyclonedx}, and they form another pair of
-views of the same object. Both are modelled in \texttt{SBOM/Basic.lean}: SPDX packages with
+views of the same object. Both are modelled with a few fields each: SPDX packages with
 name, version, supplier, package URL and dependencies,\footnote{\SB{45}{SpdxDoc}.} CycloneDX components with
 the same fields plus services.\footnote{\SB{60}{CdxDoc}.} Translating SPDX to CycloneDX and back is the
 identity;\footnote{\SB{87}{SpdxDoc.toCdx\_toSpdx}.} in the other direction a document that comes from SPDX
@@ -543,9 +543,9 @@ instantiates Theorem~\ref{th:norm}. When some suppliers
 are unknown (\texttt{NOASSERTION}, read as \texttt{none}) the criterion becomes a merge condition.\footnote{\RQ{110}{exists\_mergedTable\_iff}.} As in
 Section~\ref{sec:eurocode}, what the theorem gives is a check to run on real documents.
 
-We generated SPDX and CycloneDX documents with Syft for two public artefacts, then turned
-them into Lean data with a short script (\texttt{scripts/sbom\_to\_lean.py}); the comparisons
-below are proved on that data by the Lean kernel. For the Python package \texttt{requests}~2.34.2
+We generated SPDX and CycloneDX documents with Syft for two public artefacts, then copied
+them into the proofs with a short script;\footnote{\texttt{scripts/sbom\_to\_lean.py}.} the
+comparisons below are proved on that data. For the Python package \texttt{requests}~2.34.2
 the environment holds six packages; both formats list the same package URLs\footnote{\RD{202}{Requests.purlSet\_eq}.} and the same four dependency edges,\footnote{\RD{207}{Requests.edgeSet\_eq}.} and the dependency holds.\footnote{\RQ{82}{requestsDoc\_purlFD}.} The
 nginx~1.27.3 image (arm64, pinned by digest) gives 400 dependency edges, identical in both formats.\footnote{\RD{306}{Nginx.edgeSet\_eq}, \RD{348}{Nginx.card\_edgeSet}.} SPDX lists 151 package URLs and
 CycloneDX 150:\footnote{\RD{340}{Nginx.card\_spdx\_purlSet}, \RD{344}{Nginx.card\_cdx\_purlSet}.} the
@@ -553,11 +553,11 @@ extra one is the image itself, which CycloneDX keeps in its metadata without a p
 are Debian packages and one comes from Maven. The only discrepancy we found is in coverage:
 \texttt{requests} makes its HTTPS connections through OpenSSL by way of Python's \texttt{ssl}
 module, and no package of that name appears in its bill.\footnote{\RQ{92}{requestsDoc\_not\_covers\_openssl}.}
-What Lean checks is the documents as transcribed: the script that reads the JSON files, and the
+What is proved concerns the documents as transcribed: the script that reads the JSON files, and the
 Syft run that produced them, are outside the proof.
 
 \paragraph{A second tool.} We ran Trivy~0.77.0 on the same image, pinned by the same digest,
-and turned its documents into Lean data in the same way. Trivy agrees with itself: its SPDX file
+and copied its documents into the proofs in the same way. Trivy agrees with itself: its SPDX file
 lists the package URLs of its CycloneDX file and the image's own, both have the same 320
 dependency edges,\footnote{\TP{71}{NginxTrivy.purlSet\_spdx\_eq}, \TP{80}{NginxTrivy.edgeSet\_eq}.}
 and the dependency package URL $\to$ (name, version) holds in each.\footnote{\TP{90}{NginxTrivy.cdxDoc\_purlFD}.}
@@ -571,7 +571,7 @@ The name and version are a shared key: Trivy's 149 pairs are among Syft's 150, S
 Maven \texttt{libintl},\footnote{\TP{142}{ToolPair.trivyNv\_mem\_syftNv}, \TP{145}{ToolPair.syftNv\_mem\_trivyNv\_or}.}
 and read on that key each of Trivy's 320 edges is one of Syft's, while 80 of Syft's 400 are
 not Trivy's.\footnote{\TP{178}{ToolPair.trivyNvEdges\_mem}, \TP{184}{ToolPair.card\_syftOnly}.}
-Syft's package metadata, which the Lean data do not hold, shows that these 80 are 74 Debian
+Syft's package metadata, which the transcribed data do not hold, shows that these 80 are 74 Debian
 \texttt{Pre-Depends} and 6 dependencies through a virtual package (the four nginx modules on
 \texttt{nginx} through \texttt{nginx-r1.27.3}, \texttt{nginx} on \texttt{sysvinit-utils}
 through \texttt{lsb-base}, \texttt{base-files} on \texttt{mawk} through \texttt{awk}). Trivy
@@ -625,7 +625,7 @@ advisory's precondition, not the code of nginx.
 \draw[->] (na) -- node[above=1pt,font=\footnotesize]{if a justification or detail is given} (nn);
 \node[black!55,anchor=west,font=\footnotesize] at (2.3,-5.2) {no image};
 \end{tikzpicture}
-\caption{The translation of VEX states used in \texttt{VexBridge.lean}. Two states merge, one has
+\caption{The translation of VEX states used here. Two states merge, one has
 no image, and two arrows carry a condition: together these decide when the translation loses
 nothing.}
 \label{fig:vex}
