@@ -85,7 +85,8 @@ d'un flux de raffinerie, où la formule brute porte le bilan matière mais pas l
 deux isomères ; les formats SPDX et CycloneDX des nomenclatures logicielles, avec leurs
 déclarations de vulnérabilité. Les vérifications tirées des théorèmes s'exécutent sur des fichiers
 réels avec un court script, ici sur 50 fichiers IFC publics et les nomenclatures de 20 images de
-conteneurs. Tous les énoncés sont démontrés dans un dépôt public.
+conteneurs. Tous les énoncés sont démontrés dans un dépôt public. Les théorèmes sont classiques ; l'apport est
+leur application à des données d'ingénierie, avec chaque hypothèse énoncée et vérifiée.
 \end{abstract}
 
 \noindent\textbf{Mots-clés :} dépendance fonctionnelle ; normalisation ; maquette numérique (BIM) ;
@@ -130,6 +131,16 @@ petites~\cite{codd1970,heath1971}. Cet article fait trois choses.
 \item Il transforme les théorèmes en une vérification qui s'exécute sur des fichiers réels
   (section~\ref{sec:tool}).
 \end{itemize}
+
+\emph{Apport de l'article.} Les théorèmes de la section~\ref{sec:fd} sont
+classiques, publiés entre 1971 et 1995, et celui d'Armstrong a été vérifié par ordinateur bien avant
+cet article (section~\ref{sec:discussion}). L'apport tient à l'usage qui en est fait : une même
+condition, énoncée une fois, qui décide si une conversion est possible dans trois cadres
+d'ingénierie ; les hypothèses de chaque codage, écrites puis démontrées ou réfutées ; et la
+vérification exécutée sur des fichiers publics. Les trois applications reposent sur un seul théorème,
+celui de normalisation (théorème~\ref{th:norm}). Les autres résultats de la section~\ref{sec:fd}
+disent comment découper une table et comment raisonner avec plusieurs dépendances ; les applications
+n'en dépendent pas.
 
 Chaque énoncé est démontré en Lean~4~\cite{lean4} avec Mathlib~\cite{mathlib}, sa seule
 dépendance ; une note de bas de page ou un nom en police à chasse fixe renvoie à la preuve, à un
@@ -341,6 +352,12 @@ raisonne par récurrence. Une ligne $t$ coïncide avec une ligne $u$ sur la prem
 ligne $v$ sur la seconde. Les deux parties contiennent $X$, donc $u$ et $v$ coïncident sur $X$, puis
 sur tout ce que $X$ détermine ; $v$ coïncide alors avec $t$ sur la première partie aussi.
 \end{proof}
+
+La correction de la procédure est démontrée, mais on ne peut pas l'exécuter telle quelle : elle suppose
+qu'un $X$ fautif est choisi dès qu'il en existe un, sans dire comment le trouver. Cette recherche
+pourrait se programmer, puisque les colonnes sont en nombre fini et que la clôture décide si un $X$
+donné est fautif, mais essayer tous les sous-ensembles prend un temps exponentiel ; nous ne l'avons
+pas fait ici.
 
 Le théorème ne dit rien des dépendances de $F$ à cheval sur deux parties : les vérifier peut obliger
 à rejoindre ces parties, limite connue de cette forme normale.
@@ -930,6 +947,7 @@ norme : les codages d'IFC, de SPDX et de CycloneDX utilisés ici couvrent chacun
 attributs, choisis à la main, et les charges du portique sont illustratives.
 
 \section{Discussion et limites}
+\label{sec:discussion}
 
 Les applications sont élémentaires du point de vue mathématique. Toutes utilisent le
 théorème~\ref{th:norm}, lu sur une nouvelle paire de vues, avec de l'arithmétique, une analyse de
@@ -948,6 +966,20 @@ traduction de schémas en général. Du côté de l'ingénierie, la vérificatio
 règles~\cite{eastman2009,solihin2015} et son automatisation récente~\cite{goh2024} confrontent une
 maquette à un code de calcul ; la vérification proposée ici porte sur la conversion entre deux
 modèles, avant l'application de tout code.
+
+\emph{Autres formalisations.} Armstrong, Nakamura et Rudnicki~\cite{mizar2002} ont formalisé en Mizar,
+en 2002, la totalité de l'article d'Armstrong de 1974. En Coq, Malecha et al.~\cite{malecha2010} ont
+vérifié un petit système de bases de données ; Benzaken, Contejean et
+Dumbrava~\cite{benzaken2014} ont formalisé le modèle relationnel avec ses requêtes, démontré que les
+règles d'Armstrong sont correctes et complètes, et démontré la correction du \emph{chase}, une
+procédure qui infère des dépendances plus générales ; la thèse de Dumbrava~\cite{dumbrava2016} y
+ajoute des règles d'inférence pour les dépendances multivaluées. Ces bibliothèques vont beaucoup plus
+loin que la nôtre sur les requêtes. Notre preuve du théorème d'Armstrong suit la même idée que la
+leur, une table de deux lignes qui coïncident exactement sur $X^+$ ; elle ne suppose pas que les
+colonnes sont en nombre fini, contrairement à la preuve en Coq. Nous n'avons trouvé aucune
+formalisation de la décomposition en forme normale de Boyce--Codd, ni aucun de ces résultats en Lean,
+mais notre recherche n'est pas exhaustive. Aucun de ces travaux n'applique la théorie à des données
+d'ingénierie.
 
 \emph{Coût.} Écrire les preuves demande de connaître Lean et Mathlib. Les preuves des applications
 sont courtes, parce qu'elles réutilisent un même théorème.
@@ -1068,6 +1100,15 @@ of normal form relational schemas}, ACM Transactions on Database Systems 4(1) (1
 \bibitem{kivinen1995} J.~Kivinen, H.~Mannila, \emph{Approximate inference of functional
 dependencies from relations}, Theoretical Computer Science 149(1) (1995) 129--149,
 \doi{10.1016/0304-3975(95)00028-U}.
+\bibitem{mizar2002} W.~W.~Armstrong, Y.~Nakamura, P.~Rudnicki, \emph{Armstrong's Axioms}, Journal
+of Formalized Mathematics 14 (2002), \url{https://mizar.uwb.edu.pl/JFM/Vol14/armstrng.html}.
+\bibitem{malecha2010} G.~Malecha, G.~Morrisett, A.~Shinnar, R.~Wisnesky, \emph{Toward a verified
+relational database management system}, POPL 2010, 237--248, \doi{10.1145/1706299.1706329}.
+\bibitem{benzaken2014} V.~Benzaken, \'E.~Contejean, S.~Dumbrava, \emph{A Coq formalization of the
+relational data model}, ESOP 2014, LNCS 8410, 189--208, \doi{10.1007/978-3-642-54833-8\_11}.
+\bibitem{dumbrava2016} S.~Dumbrava, \emph{A Coq formalization of relational and deductive databases
+-- and a mechanization of Datalog}, th\`ese de doctorat, Universit\'e Paris-Saclay, 2016,
+\url{https://theses.hal.science/tel-01534575v1}.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface
 specification v1.1 (version 3.11, 10~mai 2011),
 \url{https://www.colan.org/specifications/thermodynamics-and-physical-properties-interface-specification-v1-1/}.

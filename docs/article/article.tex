@@ -82,7 +82,8 @@ materials of a refinery stream, where the molecular formula carries the material
 the difference between two isomers; and the SPDX and CycloneDX formats of software bills of
 materials, with their vulnerability statements. The checks derived from the theorems run on real
 files with a short script, here on 50 public IFC files and the bills of 20 container images. All
-statements are proved in a public repository.
+statements are proved in a public repository. The theorems are classical; the contribution is their
+application to engineering data, with every assumption stated and checked.
 \end{abstract}
 
 \noindent\textbf{Keywords:} functional dependency; normalisation; building information
@@ -123,6 +124,15 @@ table may be split into smaller ones~\cite{codd1970,heath1971}. This article doe
   that can be checked or refuted.
 \item It turns the theorems into a check that runs on real files (Section~\ref{sec:tool}).
 \end{itemize}
+
+\emph{What is new, and what is not.} The theorems of Section~\ref{sec:fd} are classical, dating from
+1971 to 1995, and Armstrong's was machine-checked long before this article
+(Section~\ref{sec:discussion}). The contribution lies in the use made of them: one condition, stated
+once, that decides whether a conversion is possible in three engineering settings; the assumptions
+of each encoding written out and proved or refuted; and the check run on public files. The three
+applications rest on one theorem, the normalisation theorem (Theorem~\ref{th:norm}). The other
+results of Section~\ref{sec:fd} say how to split a table and how to reason when there are several
+dependencies; the applications do not depend on them.
 
 Every statement is proved in Lean~4~\cite{lean4} with Mathlib~\cite{mathlib}, which is its only
 dependency; a footnote or a name in typewriter font links to the proof at a fixed commit of the
@@ -318,6 +328,11 @@ stops only on parts without a violation. For the last claim, reason by induction
 with a row $u$ on the first part and with a row $v$ on the second. Both parts contain $X$, so $u$ and
 $v$ agree on $X$, hence on everything $X$ determines; $v$ then agrees with $t$ on the first part too.
 \end{proof}
+
+The procedure is proved correct but cannot be run as it stands: it assumes that a violation is
+chosen whenever one exists, and does not say how to find it. The search could be programmed, since the
+columns are finite in number and the closure decides whether a given $X$ is a violation, but trying
+every subset takes exponential time; this is not done here.
 
 The theorem says nothing about the dependencies of $F$ that straddle two parts: checking them may
 require joining the parts again, a known limit of this normal form.
@@ -841,6 +856,7 @@ SPDX and CycloneDX used here cover a few attributes each, chosen by hand, and th
 portal frame are illustrative.
 
 \section{Discussion and limitations}
+\label{sec:discussion}
 
 The applications are elementary as mathematics. All use Theorem~\ref{th:norm}, read on a new pair
 of views, together with arithmetic, finite case analysis, a derivative or linear algebra. The
@@ -856,6 +872,18 @@ integration~\cite{schultz2017} give a categorical account of schema translation 
 the engineering side, rule checking of building models~\cite{eastman2009,solihin2015} and its
 recent automation~\cite{goh2024} test a model against a code; the check here concerns the
 conversion between two models, before any code applies.
+
+\emph{Other formalisations.} Armstrong, Nakamura and Rudnicki~\cite{mizar2002} formalised the whole of
+Armstrong's 1974 paper in Mizar in 2002. In Coq, Malecha et al.~\cite{malecha2010} verified a small
+database system, and Benzaken, Contejean and Dumbrava~\cite{benzaken2014} formalised the relational
+model with its queries, proved Armstrong's rules sound and complete, and proved sound the chase, a
+procedure that infers more general dependencies; Dumbrava's thesis~\cite{dumbrava2016} adds
+inference rules for multivalued dependencies. These libraries go much further than ours on queries.
+Our proof of Armstrong's theorem follows the same idea as theirs, a table of two rows that agree
+exactly on $X^+$; it does not assume that the columns are finite in number, which the Coq proof does.
+We found no formalisation of the decomposition into Boyce--Codd normal form, nor any of these results in
+Lean, but our search was not exhaustive. None of the works above applies the theory to engineering
+data.
 
 \emph{Cost.} Writing the proofs requires familiarity with Lean and Mathlib. The proofs of the
 applications are short, because they reuse one theorem.
@@ -969,6 +997,15 @@ of normal form relational schemas}, ACM Transactions on Database Systems 4(1) (1
 \bibitem{kivinen1995} J.~Kivinen, H.~Mannila, \emph{Approximate inference of functional
 dependencies from relations}, Theoretical Computer Science 149(1) (1995) 129--149,
 \doi{10.1016/0304-3975(95)00028-U}.
+\bibitem{mizar2002} W.~W.~Armstrong, Y.~Nakamura, P.~Rudnicki, \emph{Armstrong's Axioms}, Journal
+of Formalized Mathematics 14 (2002), \url{https://mizar.uwb.edu.pl/JFM/Vol14/armstrng.html}.
+\bibitem{malecha2010} G.~Malecha, G.~Morrisett, A.~Shinnar, R.~Wisnesky, \emph{Toward a verified
+relational database management system}, POPL 2010, 237--248, \doi{10.1145/1706299.1706329}.
+\bibitem{benzaken2014} V.~Benzaken, \'E.~Contejean, S.~Dumbrava, \emph{A Coq formalization of the
+relational data model}, ESOP 2014, LNCS 8410, 189--208, \doi{10.1007/978-3-642-54833-8\_11}.
+\bibitem{dumbrava2016} S.~Dumbrava, \emph{A Coq formalization of relational and deductive databases
+-- and a mechanization of Datalog}, PhD thesis, Universit\'e Paris-Saclay, 2016,
+\url{https://theses.hal.science/tel-01534575v1}.
 \bibitem{capeopen} CO-LaN, \emph{Thermodynamic and Physical Properties}, CAPE-OPEN interface
 specification v1.1 (version 3.11, 10~May 2011),
 \url{https://www.colan.org/specifications/thermodynamics-and-physical-properties-interface-specification-v1-1/}.
