@@ -11,7 +11,8 @@ after `lake build`:
     lake env lean --run scripts/CheckAxioms.lean <root module> <module prefix>...
 
 The CI runs it on `FunctionalDependency` with the prefix of this repository's library
-(`FunctionalDependency`).
+(`FunctionalDependency`) and that of the Lean Pool project it imports
+(`LeanPool.RelationalDependencies`).
 
 Imports the root module and collects every axiom that the constants declared in modules whose
 name starts with one of the prefixes depend on, transitively, through Mathlib and the

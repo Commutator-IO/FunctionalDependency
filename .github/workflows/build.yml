@@ -1,5 +1,6 @@
 # Build on a GitHub-hosted runner. `lean-action` installs the toolchain and fetches Mathlib's
-# compiled cache; Mathlib is the only dependency.
+# compiled cache. The modules of Lean Pool's project RelationalDependencies, the other dependency,
+# are built from source; the rest of Lean Pool and TauCeti are fetched but not built.
 name: Build
 
 on:
@@ -26,7 +27,7 @@ jobs:
       - name: Build
         run: lake build --log-level=warning
       - name: Check axioms
-        run: lake env lean --run scripts/CheckAxioms.lean FunctionalDependency FunctionalDependency
+        run: lake env lean --run scripts/CheckAxioms.lean FunctionalDependency FunctionalDependency LeanPool.RelationalDependencies
       - name: Fetch the IFC test file
         run: |
           curl -fsSL -o "$RUNNER_TEMP/Mymodel.ifc" \

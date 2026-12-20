@@ -6,7 +6,15 @@ defaultTargets = ["FunctionalDependency"]
 [leanOptions]
 warningAsError = true
 
-# Mathlib v4.36.0 (fc4f59e), with its compiled cache. The only dependency.
+# Lean Pool at the merge of its project RelationalDependencies (PR 1458): the general theory of
+# functional and multivalued dependencies. Only `LeanPool.RelationalDependencies.*` is imported,
+# so the rest of the pool and TauCeti, which Lean Pool requires, are fetched but not built.
+[[require]]
+name = "lean-pool"
+git = "https://github.com/LeanPool/lean-pool"
+rev = "091ca8721dc31a5f823b5b33af8b6d26095d67ea"
+
+# Mathlib v4.36.0 (fc4f59e), with its compiled cache. Kept last so its pins take precedence.
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"

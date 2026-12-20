@@ -6,13 +6,8 @@ Authors: Michel Hua
 module
 
 public import FunctionalDependency.Basic
-public import FunctionalDependency.Armstrong
-public import FunctionalDependency.Closure
-public import FunctionalDependency.BoyceCodd
-public import FunctionalDependency.Multivalued
-public import FunctionalDependency.FastCheck
-public import FunctionalDependency.Approximate
 public import FunctionalDependency.Update
+public import FunctionalDependency.Examples
 public import FunctionalDependency.SBOM.Basic
 public import FunctionalDependency.Eurocode.FlatTable
 public import FunctionalDependency.Eurocode.Steel

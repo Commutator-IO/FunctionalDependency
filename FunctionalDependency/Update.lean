@@ -6,19 +6,21 @@ Authors: Michel Hua
 module
 
 public import Mathlib
-public import FunctionalDependency.Basic
+public import LeanPool.RelationalDependencies.Basic
 
 /-!
 # Updating a split table and a flat one
 
 In the split form, changing an entry of the separate table keeps the dependency
 (`holds_update_entry`). In the flat form, changing one row to a new value breaks it as soon as
-another row has the same key (`not_holds_update_row`).
+another row has the same key (`not_holds_update_row`). `Holds` is Lean Pool's `LeanPool.RelationalDependencies.Holds`.
 -/
 
 @[expose] public section
 
 namespace FunctionalDependency
+
+open LeanPool.RelationalDependencies
 
 variable {R M A B : Type*}
 

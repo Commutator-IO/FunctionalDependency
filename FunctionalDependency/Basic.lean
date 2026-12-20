@@ -6,28 +6,23 @@ Authors: Michel Hua
 module
 
 public import Mathlib
+public import LeanPool.RelationalDependencies.Basic
 
 /-!
 # Functional dependencies and lossless decomposition
 
-A table is a type of rows `R` with attributes, functions out of `R`. The functional dependency
-`X → Y` holds when two rows with the same `X` have the same `Y`. This file proves, for every
-table and every pair of attributes, the two facts on which the normal forms of relational
-databases rest.
+The general theory of functional dependencies is in Lean Pool, project `RelationalDependencies`
+(namespace `LeanPool.RelationalDependencies`): `Holds`, the normalisation theorem
+`exists_normalization_iff_holds`, the uniqueness of the separate table (`exists_equiv_range`) and
+`check` with `check_iff`. This file keeps what Lean Pool does not have.
 
-* `exists_normalization_iff`: the values of `Y` come from a separate table keyed injectively by
-  `X`, with every entry used, exactly when `X → Y` holds. The separate table is unique up to a
-  unique bijection (`exists_equiv_range`).
+* `exists_normalization_iff`: the normalisation theorem with the dependency written out, the form
+  the applications use.
 * `join_proj_eq_of_fd` (Heath, 1971): a relation on three attributes in which the first
   determines the second is the join of its projections on the first two and on the first and
   third. Without the dependency the join can add rows (`exists_join_proj_ne`), and the
   dependency is not necessary (`join_proj_univ`, `not_fd_univ`): the exact condition is a
   multivalued dependency (Fagin, 1977): `join_proj_eq_iff_mvd`.
-
-`check` decides the dependency on a finite list of rows (`check_iff`).
-
-`Holds X Y` is Mathlib's `Function.FactorsThrough Y X` (`holds_iff_factorsThrough`), and with a
-nonempty codomain it says that `Y` is a function of `X` (`holds_iff_exists_comp`).
 
 ## References
 
@@ -41,76 +36,21 @@ nonempty codomain it says that `Y` is a function of `X` (`holds_iff_exists_comp`
 
 namespace FunctionalDependency
 
+open LeanPool.RelationalDependencies
+
 universe u v w
 
 variable {R : Type u} {A : Type v} {B : Type w}
 
-/-- The functional dependency `X → Y` on the rows `R`: rows with the same `X` have the same
-`Y`. -/
-def Holds (X : R → A) (Y : R → B) : Prop :=
-  ∀ r s, X r = X s → Y r = Y s
-
-theorem holds_iff_factorsThrough (X : R → A) (Y : R → B) :
-    Holds X Y ↔ Function.FactorsThrough Y X :=
-  ⟨fun h _ _ hrs ↦ h _ _ hrs, fun h _ _ hrs ↦ h hrs⟩
-
-theorem holds_iff_exists_comp [Nonempty B] (X : R → A) (Y : R → B) :
-    Holds X Y ↔ ∃ f : A → B, Y = f ∘ X := by
-  rw [holds_iff_factorsThrough]
-  exact Function.factorsThrough_iff Y
-
-/-- A key determines every attribute. -/
-theorem holds_of_injective {X : R → A} (hX : Function.Injective X) (Y : R → B) : Holds X Y :=
-  fun _ _ h ↦ congrArg Y (hX h)
-
 /-- **Lossless normalisation.** The values of `Y` come from a separate table `M`, keyed by an
-injective `desig` with every entry used, exactly when `X → Y` holds. -/
+injective `desig` with every entry used, exactly when `X → Y` holds: Lean Pool's
+`exists_normalization_iff_holds` with `Holds` unfolded. -/
 theorem exists_normalization_iff (X : R → A) (Y : R → B) :
     (∃ (M : Type v) (key : R → M) (desig : M → A) (val : M → B),
         Function.Injective desig ∧ Function.Surjective key ∧
         (∀ r, desig (key r) = X r) ∧ ∀ r, val (key r) = Y r) ↔
-      ∀ r s, X r = X s → Y r = Y s := by
-  constructor
-  · rintro ⟨M, key, desig, val, hinj, -, hd, hv⟩ r s h
-    rw [← hv, ← hv, hinj ((hd r).trans (h.trans (hd s).symm))]
-  · intro h
-    refine ⟨Set.range X, fun r ↦ ⟨X r, r, rfl⟩, Subtype.val,
-      fun m ↦ Y (Classical.choose m.2), Subtype.val_injective, ?_, fun _ ↦ rfl, fun r ↦ ?_⟩
-    · rintro ⟨_, r, rfl⟩
-      exact ⟨r, rfl⟩
-    · exact h _ _ (Classical.choose_spec (⟨X r, r, rfl⟩ : Set.range X).2)
-
-/-- The same statement with `Holds`. -/
-theorem exists_normalization_iff_holds (X : R → A) (Y : R → B) :
-    (∃ (M : Type v) (key : R → M) (desig : M → A) (val : M → B),
-        Function.Injective desig ∧ Function.Surjective key ∧
-        (∀ r, desig (key r) = X r) ∧ ∀ r, val (key r) = Y r) ↔ Holds X Y :=
-  exists_normalization_iff X Y
-
-/-- **The separate table is unique.** With an injective `desig` and every entry used, the
-entries are in bijection with the values of the key that occur. -/
-theorem exists_equiv_range {M : Type*} (key : R → M) (desig : M → A)
-    (hinj : Function.Injective desig) (hsurj : Function.Surjective key) :
-    ∃ e : M ≃ Set.range (fun r ↦ desig (key r)), ∀ m, (e m : A) = desig m := by
-  have hmem : ∀ m, desig m ∈ Set.range (fun r ↦ desig (key r)) := fun m ↦ by
-    obtain ⟨r, rfl⟩ := hsurj m
-    exact ⟨r, rfl⟩
-  refine ⟨Equiv.ofBijective (fun m ↦ ⟨desig m, hmem m⟩) ⟨fun m m' h ↦ hinj ?_, ?_⟩,
-    fun _ ↦ rfl⟩
-  · exact congrArg Subtype.val h
-  · rintro ⟨_, r, rfl⟩
-    exact ⟨key r, rfl⟩
-
-/-! ## The check as an algorithm -/
-
-/-- The dependency from the first to the second component, checked on a finite list of rows by
-comparing every pair. -/
-def check {K V : Type*} [DecidableEq K] [DecidableEq V] (rows : List (K × V)) : Bool :=
-  rows.all fun p ↦ rows.all fun q ↦ !(p.1 == q.1) || p.2 == q.2
-
-theorem check_iff {K V : Type*} [DecidableEq K] [DecidableEq V] (rows : List (K × V)) :
-    check rows = true ↔ ∀ p ∈ rows, ∀ q ∈ rows, p.1 = q.1 → p.2 = q.2 := by
-  simp [check, imp_iff_not_or]
+      ∀ r s, X r = X s → Y r = Y s :=
+  exists_normalization_iff_holds X Y
 
 -- Grades 355 and 235 with their densities: the dependency holds.
 example : check ([(355, 7850), (355, 7850), (235, 7850)] : List (ℕ × ℕ)) = true := by decide

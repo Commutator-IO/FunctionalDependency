@@ -3,6 +3,18 @@
  "packagesDir": ".lake/packages",
  "packages": [
   {
+   "url": "https://github.com/LeanPool/lean-pool",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "091ca8721dc31a5f823b5b33af8b6d26095d67ea",
+   "name": "«lean-pool»",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "091ca8721dc31a5f823b5b33af8b6d26095d67ea",
+   "inherited": false,
+   "configFile": "lakefile.toml"
+  },
+  {
    "url": "https://github.com/leanprover-community/mathlib4",
    "type": "git",
    "subDir": null,
@@ -13,6 +25,18 @@
    "inputRev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
    "inherited": false,
    "configFile": "lakefile.lean"
+  },
+  {
+   "url": "https://github.com/TauCetiProject/TauCeti",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "aa3cfad1274c06cff25f2b58848498b3c3f68d0f",
+   "name": "TauCeti",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "aa3cfad1274c06cff25f2b58848498b3c3f68d0f",
+   "inherited": true,
+   "configFile": "lakefile.toml"
   },
   {
    "url": "https://github.com/leanprover-community/plausible",

@@ -1,5 +1,5 @@
 import Lean
-import FunctionalDependency.FastCheck
+import LeanPool.RelationalDependencies.FastCheck
 
 /-!
 # Comparing `fdcheck` with the checks proved in Lean
@@ -19,7 +19,7 @@ runs, on the same rows,
 The exit code is 0 when they all agree, 3 when one differs, 1 when a line cannot be read.
 -/
 
-open Lean FunctionalDependency
+open Lean LeanPool.RelationalDependencies
 
 structure Case where
   name : String

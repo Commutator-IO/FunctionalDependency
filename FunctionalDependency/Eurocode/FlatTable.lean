@@ -6,7 +6,7 @@ Authors: Michel Hua
 module
 
 public import Mathlib
-public import FunctionalDependency.BoyceCodd
+public import LeanPool.RelationalDependencies.BoyceCodd
 public import FunctionalDependency.Update
 public import FunctionalDependency.Eurocode.Basic
 
@@ -32,7 +32,7 @@ gives back the tables of the analytical view.
 
 namespace FunctionalDependency.Eurocode
 
-open Armstrong
+open LeanPool.RelationalDependencies
 
 /-- The columns of the flat table of steel members. -/
 inductive Col
