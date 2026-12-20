@@ -143,8 +143,7 @@ bars (\texttt{30mm\_Square}); 14 of them give some bars no profile, 24 no streng
 
 Section~\ref{sec:fd} states the condition and proves that it is exactly the right one, with tables as the
 only prerequisite. Sections~\ref{sec:eurocode}, \ref{sec:process} and~\ref{sec:data} take the three bills
-in turn and ask the same questions of each: what is in the bill, what is the key, what breaks, and what
-happens on real files. Section~\ref{sec:tool} runs the check on public files.
+in turn, each with its key, its failures and the files we tried. Section~\ref{sec:tool} runs the check on public files.
 Appendix~\ref{app:theory} goes further into the theory, for readers who want to handle several
 dependencies at once; the three sections on the bills do not need it.
 
@@ -155,8 +154,9 @@ three engineering fields, the assumptions of each encoding written out and prove
 check run on public files. The appendix adds a Lean proof of the completeness theorem of Beeri, Fagin and
 Howard, of which we found no earlier formalisation.
 
-Every statement is proved in Lean~4~\cite{lean4} with Mathlib~\cite{mathlib}, which is its only
-dependency; a footnote links to the proof at a fixed commit of the repository. A proof checked by Lean
+The theorems, and every statement that carries a footnote to the code, are proved in Lean~4~\cite{lean4}
+with Mathlib~\cite{mathlib} as the only dependency; the footnote links to the proof at a fixed commit. The
+results on the corpus of Section~\ref{sec:tool} come from a script and are not proved. A proof checked by Lean
 holds for every input that meets its hypotheses, not only for the files that were tried.
 
 \section{When a column can have its own table}
@@ -255,8 +255,8 @@ which was not there.\footnote{\BA{156}{exists\_join\_proj\_ne}.} \subsection{Fro
 Theorem~\ref{th:norm} turns a conversion into a check. Before building a section table from beams, check
 profile~$\to$~area; before building a component table from a software bill, check that the package URL
 determines name and version. If the check passes, the separate table exists and is unique, and
-joining it back gives the original data. If it fails, no converter can be correct, and the offending rows
-show what has to be fixed in the source.
+joining it back gives the original data. If it fails, no table with that key can hold the data, whatever
+the converter does, and the offending rows show what has to be fixed in the source.
 
 Whether $X\to Y$ holds in a finite table is decidable. The definition gives a
 quadratic test, comparing every pair of rows, which Lean runs and proves
@@ -316,9 +316,8 @@ Theorem~\ref{th:norm}, applied twice.
 \paragraph{What breaks.} Two members of one grade with different $f_y$ leave no material table, as in the
 introduction. Members flagged non-structural, a partition wall or a
 fa\c{c}ade panel, have no analytical counterpart, so the structural members do not cover the BIM
-model.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} This is the requirement that every
-row be used, failing between the two models: a conversion to analysis drops the cladding, and has
-to say so.
+model.\footnote{\EB{136}{BimModel.not\_surjective\_structural}.} A conversion to analysis drops the
+cladding, and an honest converter reports it.
 
 \paragraph{What passes: the Eurocode checks.} On the analytical side the verification format of the Eurocodes is a statement about the
 attributes: the design value of an action effect does not exceed the design resistance,
@@ -326,7 +325,7 @@ $E_d\le R_d$.\footnote{EN~1990, \S6.4~\cite{en1990}; \ES{44}{UlsHolds}.} For a s
 design plastic resistance of the gross section is $N_{t,Rd}=Af_y/\gamma_{M0}$,\footnote{EN~1993-1-1,
 \S6.2.3~\cite{en1993}; \ES{55}{TensionCheck}.} and for compression of a cross-section of class 1
 to 3 the expression is the same.\footnote{\S6.2.4; \ES{52}{compressionResistance}.} The partial factor
-$\gamma_{M0}$ is a parameter, since national annexes may set it. The check survives flattening: the check of a bar and the check of the same member in the flattened model are the same
+$\gamma_{M0}$ is a parameter, since national annexes may set it. Flattening does not change the check: for a bar and for the same member in the flattened model it is the same
 statement,\footnote{\ES{93}{bimTensionCheck\_flatten}.} and under the two dependencies the check of a
 member depends only on its profile and grade names.\footnote{\ES{99}{BimModel.bimTensionCheck\_congr}.}
 
@@ -387,9 +386,9 @@ each bar, so two members of the same grade cannot disagree. Rule-based model che
 since Eastman et al.~\cite{eastman2009} and classified by Solihin and Eastman~\cite{solihin2015},
 can test such consistency rules on a given model; it has been applied to structural design codes in
 a BIM environment~\cite{goh2024}, and the concepts of EN~1990 and EN~1991 have been encoded as an
-ontology for design checking~\cite{jedrzejewska2026}. The proof of this section is of a different
-kind: it shows, for every model, that when the rule passes the Eurocode check gives the same
-verdict on the BIM model and on the analysis model. It matters where attributes are copied onto
+ontology for design checking~\cite{jedrzejewska2026}. Such a tool tests one model at a
+time. The proof covers them all: whenever the rule passes, the Eurocode check gives the same
+verdict on the BIM model and on the analysis model. This is of use where attributes are copied onto
 members, as in a model exported and then edited by hand, or exchanged between tools that do not
 share a library.
 
@@ -401,21 +400,14 @@ SHA-256, so that every statement below is proved on that data.\footnote{The scri
 \texttt{scripts/ifc\_to\_lean.py}; the data are in \texttt{Eurocode/Data/RfemDemo.lean}.} Each profile name determines the cross-section area, and each material name the Young
 modulus, so the section and material tables of the analysis model exist.\footnote{\RI{159}{profileFD\_data},
 \RI{165}{gradeFD\_data}, \RI{262}{bim\_exists\_tables}.} The file has 18 bars in steel S235 and
-24 bars described as columns.\footnote{\RI{126}{count\_steel}, \RI{120}{count\_columns}.} It
-also has gaps that a design check would meet. No material carries a yield strength, so $f_y$ has
+24 bars described as columns.\footnote{\RI{126}{count\_steel}, \RI{120}{count\_columns}.} A design check would
+stumble on two gaps. No material carries a yield strength, so $f_y$ has
 to be read from the grade name, as in the portal frame.\footnote{\RI{218}{no\_yield\_strength}.}
-And one profile, the channel \texttt{UU 150/75/125/8/6/12/0/0}, has its flange width and flange
+One profile, the channel \texttt{UU 150/75/125/8/6/12/0/0}, has its flange width and flange
 thickness written as \texttt{nan}, not a number; the aluminium beam, bar~39, uses
 it.\footnote{\RI{190}{incomplete\_profiles}, \RI{198}{bars\_with\_incomplete\_profile}.} An
 analysis program reading this file has no section for that bar. The file is a demonstration
 model, not a building, and the script that reads it is outside the proof.
-
-Two historical failures show the kind of error at stake, a check run on data that no longer
-describe the structure: the Quebec Bridge, whose dead load was never revised after its span was
-lengthened~\cite{quebec1908}, and the Hyatt Regency walkways, whose hanger rods were changed during
-construction~\cite{nbs1982}. A proof such as ours would not have caught either design error. What
-it guarantees is narrower: once a value is attached to a member in one view, the check reads the
-same value in the other.
 
 \section{A refinery stream}
 \label{sec:process}
@@ -519,8 +511,8 @@ a feed of isobutane and butene reacts, the same feed with n-butane instead does 
 have the same groups.\footnote{\AK{223}{not\_exists\_lumped\_byFormula}.} Appendix~\ref{app:linear} gives the
 linear case.
 
-\paragraph{On a file.} The feed of Figure~\ref{fig:alkylation} is in the repository as a CSV table. It is a
-textbook feed and not a plant record. The script of Section~\ref{sec:tool} finds that its balance passes and that the
+\paragraph{On a file.} The feed of Figure~\ref{fig:alkylation} is in the repository as a CSV table. We made it up
+from the textbook reaction; we had no plant record to test. The script of Section~\ref{sec:tool} finds that its balance passes and that the
 formula does not determine the component.
 
 \section{Software bills of materials}
@@ -532,18 +524,17 @@ formats are in use, SPDX~\cite{spdx} and CycloneDX~\cite{cyclonedx}, and they fo
 views of the same object. Both are modelled with a few fields each: SPDX packages with
 name, version, supplier, package URL and dependencies,\footnote{\SB{45}{SpdxDoc}.} CycloneDX components with
 the same fields plus services.\footnote{\SB{60}{CdxDoc}.} 
+\paragraph{The key.} The key is the package URL. Package attributes come from a component
+table keyed injectively by package URL exactly when the package URL determines name, version and
+supplier;\footnote{\SB{113}{SpdxDoc.PurlFD}, \SB{120}{SpdxDoc.exists\_componentTable\_iff}.} the proof
+instantiates Theorem~\ref{th:norm}. When some suppliers
+are unknown (\texttt{NOASSERTION}, read as \texttt{none}) the criterion becomes a merge condition.\footnote{\RQ{110}{exists\_mergedTable\_iff}.}
+
 \paragraph{What breaks between the formats.} Translating SPDX to CycloneDX and back is the
 identity;\footnote{\SB{87}{SpdxDoc.toCdx\_toSpdx}.} in the other direction a document that comes from SPDX
 lists no service,\footnote{\SB{94}{CdxDoc.isEmpty\_svc\_of\_eq\_toCdx}.} and dropping the services is not
 injective.\footnote{\SB{106}{CdxDoc.toSpdx\_not\_injective}.} A conversion from CycloneDX to SPDX
-therefore loses the services, and has to say so.
-
-\paragraph{The key.} The package URL is the key. Package attributes come from a component
-table keyed injectively by package URL exactly when the package URL determines name, version and
-supplier;\footnote{\SB{113}{SpdxDoc.PurlFD}, \SB{120}{SpdxDoc.exists\_componentTable\_iff}.} the proof
-instantiates Theorem~\ref{th:norm}. When some suppliers
-are unknown (\texttt{NOASSERTION}, read as \texttt{none}) the criterion becomes a merge condition.\footnote{\RQ{110}{exists\_mergedTable\_iff}.} As in
-Section~\ref{sec:eurocode}, what the theorem gives is a check to run on real documents.
+therefore loses the services.
 
 \paragraph{On real files.} We generated SPDX and CycloneDX documents with Syft for two public artefacts, then copied
 them into the proofs with a short script;\footnote{\texttt{scripts/sbom\_to\_lean.py}.} the
@@ -555,32 +546,47 @@ extra one is the image itself, which CycloneDX keeps in its metadata without a p
 are Debian packages and one comes from Maven. The only discrepancy we found is in coverage:
 \texttt{requests} makes its HTTPS connections through OpenSSL by way of Python's \texttt{ssl}
 module, and no package of that name appears in its bill.\footnote{\RQ{92}{requestsDoc\_not\_covers\_openssl}.}
-What is proved concerns the documents as transcribed: the script that reads the JSON files, and the
-Syft run that produced them, are outside the proof.
+The proofs are about the documents as transcribed. They do not cover the script that reads the JSON
+files, nor the Syft run that produced them.
 
 \paragraph{What breaks between two tools.} We ran Trivy~0.77.0 on the same image, pinned by the same digest,
-and copied its documents into the proofs in the same way. Trivy agrees with itself: its SPDX file
-lists the package URLs of its CycloneDX file and the image's own, both have the same 320
-dependency edges,\footnote{\TP{71}{NginxTrivy.purlSet\_spdx\_eq}, \TP{80}{NginxTrivy.edgeSet\_eq}.}
-and the dependency package URL $\to$ (name, version) holds in each.\footnote{\TP{90}{NginxTrivy.cdxDoc\_purlFD}.}
-Between the two tools the package URL is not a shared key. Only 32 of Trivy's 149 package URLs
-are, as strings, package URLs of Syft's document:\footnote{\TP{154}{ToolPair.card\_samePurl}.}
-Syft adds the source package as a qualifier, and for the 17 Debian packages whose version
-carries an epoch, Syft writes the epoch in the version and Trivy in a qualifier
-(\texttt{bsdutils@1:2.38.1-5+deb12u3} against \texttt{bsdutils@2.38.1-5+deb12u3?epoch=1},
+and copied its documents into the proofs in the same way. Trivy's two files agree: the SPDX one lists the package URLs of the CycloneDX one and that of the image, the
+320 dependency edges are the same,\footnote{\TP{71}{NginxTrivy.purlSet\_spdx\_eq}, \TP{80}{NginxTrivy.edgeSet\_eq}.}
+and package URL $\to$ (name, version) holds in each.\footnote{\TP{90}{NginxTrivy.cdxDoc\_purlFD}.}
+Table~\ref{tab:tools} sets this bill beside Syft's.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & Syft & Trivy & in both\\
+\midrule
+package URLs & 150 & 149 & 32\\
+(name, version) pairs & 150 & 149 & 149\\
+dependency edges, on name and version & 400 & 320 & 320\\
+\bottomrule
+\end{tabular}
+\caption{The nginx image seen by two tools, in their CycloneDX documents.}
+\label{tab:tools}
+\end{table}
+
+As strings, only 32 package URLs are the same.\footnote{\TP{154}{ToolPair.card\_samePurl}.} Syft adds the
+source package as a qualifier. For the 17 Debian packages whose version carries an epoch, it also writes the
+epoch in the version, where Trivy uses a qualifier (\texttt{bsdutils@1:2.38.1-5+deb12u3} against
+\texttt{bsdutils@2.38.1-5+deb12u3?epoch=1},
 percent-encoded).\footnote{\TP{161}{ToolPair.syft\_bsdutils}, \TP{168}{ToolPair.trivy\_bsdutils}.}
-The name and version are a shared key: Trivy's 149 pairs are among Syft's 150, Syft adding the
+Name and version do work as a shared key. Every pair listed by Trivy is listed by Syft, which has one more, the
 Maven \texttt{libintl},\footnote{\TP{142}{ToolPair.trivyNv\_mem\_syftNv}, \TP{145}{ToolPair.syftNv\_mem\_trivyNv\_or}.}
-and read on that key each of Trivy's 320 edges is one of Syft's, while 80 of Syft's 400 are
-not Trivy's.\footnote{\TP{178}{ToolPair.trivyNvEdges\_mem}, \TP{184}{ToolPair.card\_syftOnly}.}
-Syft's package metadata, which the transcribed data do not hold, shows that these 80 are 74 Debian
-\texttt{Pre-Depends} and 6 dependencies through a virtual package (the four nginx modules on
+and on that key every edge of Trivy's is one of
+Syft's.\footnote{\TP{178}{ToolPair.trivyNvEdges\_mem}, \TP{184}{ToolPair.card\_syftOnly}.}
+
+Syft has 80 more edges. Its package metadata, which the transcribed data do not hold, explain them: 74 are
+Debian \texttt{Pre-Depends}, and 6 go through a virtual package (the four nginx modules on
 \texttt{nginx} through \texttt{nginx-r1.27.3}, \texttt{nginx} on \texttt{sysvinit-utils}
-through \texttt{lsb-base}, \texttt{base-files} on \texttt{mawk} through \texttt{awk}). Trivy
-also hangs its 41 top-level packages on an operating-system component without a package URL;
-these edges are left out and counted. A bill is a translation of the image's package database,
-and the two tools make different choices about the key and about which relations count as
-dependencies.
+through \texttt{lsb-base}, \texttt{base-files} on \texttt{mawk} through \texttt{awk}). Trivy also attaches its
+41 top-level packages to an operating-system component that has no package URL; we counted these edges and left
+them out of the table. Both tools read the same package database. They differ on what identifies a package,
+and on which relations count as dependencies.
 
 Both formats also carry statements about vulnerabilities. Appendix~\ref{app:vex} applies the same question to
 them, with a real nginx advisory.
@@ -588,10 +594,9 @@ them, with a real nginx advisory.
 \section{From theorems to a check}
 \label{sec:tool}
 
-An engineer does not write proofs; what the article gives
-them is a check, to run before any conversion. The script
+The check can be run without Lean, before any conversion. The script
 \href{\repo/blob/\leancommit/scripts/fdcheck.py}{\texttt{fdcheck}}
-of the repository runs it on real files, with Python's standard library alone. On an IFC model it
+of the repository needs Python's standard library alone. On an IFC model it
 checks that the profile name determines the section and the material name the material
 properties, that each bar is swept from its material profile, that the profiles in use have every
 dimension and that the materials state a strength; on an SPDX and a CycloneDX document of the
@@ -633,39 +638,37 @@ and no swept body; ``no strength'': materials in use without a strength property
 \label{tab:corpus}
 \end{table}
 
-Three things stand out. First, bars carry a profile set in the specification examples and
+Many bars have no usable profile. They carry a profile set in the specification examples and
 in four of the other models only; the certification scenes and the exports from Revit describe
 them by tessellated or boundary geometry, and in 14 of the 25 files with bars some bars give no
 profile to key a section table, so a translation to analysis must reconstruct sections before any check
-applies. Second, no
-material in any file states a strength: 24 of the 25 files fail that check, the other having no
-material at all, so the analysis side always adds the grade. Third, the functional dependency
-itself fails once, in a sample house where the name \texttt{30mm\_Square} denotes a rectangle on
+applies.
+
+No material in any file states a strength: 24 of the 25 files fail that check, and the other has no
+material at all. The strength has to be added on the analysis side. As for the functional dependency
+itself, among the bars that do give a profile it fails in a single file, a sample house where the name \texttt{30mm\_Square} denotes a rectangle on
 13 bars and an arbitrary outline on 5; normalising that file into a profile table would have to
 choose between them; at least 5 of the 18 bars would have to be corrected.\footnote{\AP{119}{defect\_thirteen\_five}.} The 20 pairs of bills, from \texttt{alpine} to \texttt{traefik} and from 1 to
 349 components, all behave as the \texttt{nginx} pair of Section~\ref{sec:data}: both functional
 dependencies hold, the dependency edges agree, and the image itself is the one package URL listed
 only in SPDX.
 
-The engineer runs the check, and the proofs guarantee once and for all that it is the
-right one: when it passes, the converted model carries the same
-information and checks such as the Eurocode cross-section resistance give the same verdict on
-both sides; when it fails, no conversion can be correct. The script itself is outside the proofs,
-as the parsers are: the theorems say that the check is the right one, not that the script runs it
-correctly. Nor can they guarantee that the encoding matches the standard: the encodings of IFC,
-SPDX and CycloneDX used here cover a few attributes each, chosen by hand, and the loads of the
-portal frame are illustrative.
+The proofs say what a result of the check means. When it passes, the tables can be built, and checks such
+as the Eurocode cross-section resistance give the same verdict on both sides. When it fails, no table with
+that key is correct. They say nothing about the script, which could have a bug, as could the parsers that
+read the files. We have tests for it and no proof. The encodings are a further limit: those of IFC, SPDX and
+CycloneDX cover a few attributes each, chosen by hand, and nothing proves that they match the standards.
 
 \section{Discussion and limitations}
 \label{sec:discussion}
 
-The applications are elementary as mathematics. All use Theorem~\ref{th:norm}, read on a new pair
-of views, together with arithmetic, finite case analysis, a derivative or linear algebra. The
-theorem itself is the universal property of a quotient: a map factors through another exactly
-when it is constant on its fibres. What the formalisation adds is that each assumption of an
-encoding is stated explicitly: services dropped by SPDX, cladding with no analytical bar, a
-translation of VEX states that neither standard fixes, isomers merged under one formula. Each
-such assumption can then be argued with, and checked again when a standard changes.
+The mathematics is elementary. The question about keys is Theorem~\ref{th:norm} in all three fields; the
+rest is arithmetic, finite case analysis, a derivative and some linear algebra. The
+theorem is the universal property of a quotient: a map factors through another exactly
+when it is constant on its fibres. Formalising it forced us to write down each assumption of an
+encoding: services dropped by SPDX, cladding with no analytical bar, a
+translation of VEX states that neither standard fixes, isomers merged under one formula. A reader can
+dispute any of them, and check it again when a standard changes.
 
 \emph{Related work.} The question was raised for lifecycle bills of materials by Paviot,
 Fortineau and Lamouri~\cite{paviot2026}. Functorial data migration~\cite{spivak2012} and algebraic data
@@ -703,12 +706,11 @@ need enthalpies and chemical potentials, which are not formalised here.
 
 \section{Conclusion}
 
-The condition that makes two views of the same data interchangeable can be stated in a sentence
-and proved once for all data: a functional dependency. It governs the exchange between a building
-model and a structural analysis model, between a bill of materials keyed by component and one
-keyed by formula, and between two formats of software bills of materials. A proof assistant makes
-that condition, and every assumption of the encoding, explicit and checkable, and a short script
-runs the check on real files.
+Before converting a bill of materials, check that its key determines the attributes to be moved. In the
+files we tried, this condition was seldom the obstacle: it failed in one IFC file out of 25. The data were
+more often missing, with no strength on any material and no profile on some bars in 14 files, or the key was
+written differently by two tools, as with the package URL. A converter should therefore report three things:
+the keys that carry two values, the attributes that are absent, and the lines that it drops.
 
 \paragraph{Code availability.} The Lean sources, the \texttt{fdcheck} script and its tests are at
 \url{https://github.com/Commutator-IO/FunctionalDependency}, under the Apache~2.0 licence.
@@ -1065,12 +1067,6 @@ Fundamentals 8(1), 1969, 114--123, \url{https://doi.org/10.1021/i160029a019}.
 \bibitem{dlubal} Dlubal Software, \emph{Dlubal\_CSharp\_Client}, file
 \texttt{examples/ExampleFiles/Mymodel.ifc} at commit \texttt{63fc4e3}, MIT licence,
 \url{https://github.com/dlubal-software/Dlubal_CSharp_Client}.
-\bibitem{quebec1908} Royal Commission, Quebec Bridge Inquiry, \emph{Report}, Sessional Paper
-No.~154, Ottawa, 1908, conclusion~(h); scan at
-\url{https://archive.org/details/reportandplansa00schngoog}.
-\bibitem{nbs1982} R.~D.~Marshall, E.~O.~Pfrang, E.~V.~Leyendecker, K.~A.~Woodward,
-\emph{Investigation of the Kansas City Hyatt Regency walkways collapse}, Building Science
-Series~143, National Bureau of Standards, 1982, \doi{10.6028/NBS.BSS.143}.
 \bibitem{mathlib} The mathlib Community, \emph{The Lean mathematical library}, CPP 2020,
 doi:10.1145/3372885.3373824.
 \bibitem{leanpool} LeanPool, \emph{lean-pool}, module \texttt{BondGraphs},
