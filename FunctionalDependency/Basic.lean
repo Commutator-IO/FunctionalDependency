@@ -24,6 +24,8 @@ databases rest.
   dependency is not necessary (`join_proj_univ`, `not_fd_univ`): the exact condition is a
   multivalued dependency (Fagin, 1977), not formalised here.
 
+`check` decides the dependency on a finite list of rows (`check_iff`).
+
 `Holds X Y` is Mathlib's `Function.FactorsThrough Y X` (`holds_iff_factorsThrough`), and with a
 nonempty codomain it says that `Y` is a function of `X` (`holds_iff_exists_comp`).
 
@@ -98,6 +100,23 @@ theorem exists_equiv_range {M : Type*} (key : R → M) (desig : M → A)
   · exact congrArg Subtype.val h
   · rintro ⟨_, r, rfl⟩
     exact ⟨key r, rfl⟩
+
+/-! ## The check as an algorithm -/
+
+/-- The dependency from the first to the second component, checked on a finite list of rows by
+comparing every pair. -/
+def check {K V : Type*} [DecidableEq K] [DecidableEq V] (rows : List (K × V)) : Bool :=
+  rows.all fun p ↦ rows.all fun q ↦ !(p.1 == q.1) || p.2 == q.2
+
+theorem check_iff {K V : Type*} [DecidableEq K] [DecidableEq V] (rows : List (K × V)) :
+    check rows = true ↔ ∀ p ∈ rows, ∀ q ∈ rows, p.1 = q.1 → p.2 = q.2 := by
+  simp [check, imp_iff_not_or]
+
+-- Grades 355 and 235 with their densities: the dependency holds.
+example : check ([(355, 7850), (355, 7850), (235, 7850)] : List (ℕ × ℕ)) = true := by decide
+
+-- Grade 355 with two densities: it fails.
+example : check ([(355, 7850), (355, 7800)] : List (ℕ × ℕ)) = false := by decide
 
 /-! ## Heath's theorem -/
 
