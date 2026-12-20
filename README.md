@@ -41,6 +41,7 @@ relational databases.
 | `X → Y` is derived iff `Y` lies in the closure of `X` | `Armstrong.derives_iff_subset_closure` |
 | The closure algorithm is correct, so implication between dependencies and superkeys are decidable | `Armstrong.mem_attrClosure_iff`, `derives_iff_subset_attrClosure`, `isSuperkey_iff` |
 | Boyce–Codd: splitting along violations stops, gives parts in normal form that cover the schema, and loses nothing | `Armstrong.decompose`, `bcnf_of_mem_decompose`, `exists_mem_decompose`, `lossless_decompose` |
+| The flat table of steel members splits into sections, materials and bars, all in normal form, and loses nothing | `Eurocode.violates_profile`, `bcnf_bars`, `BimModel.lossless_tables` |
 | Sorting by key and comparing neighbours gives the same answer as comparing every pair | `checkFast_eq_check` |
 | The least number of rows to remove so that `X → Y` holds | `defect_isLeast`, `defect_eq_zero_iff` |
 | Updating the separate table keeps the dependency; updating one flat row breaks it when another row has the same key | `holds_update_entry`, `not_holds_update_row` |

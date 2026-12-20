@@ -13,6 +13,7 @@ public import FunctionalDependency.FastCheck
 public import FunctionalDependency.Approximate
 public import FunctionalDependency.Update
 public import FunctionalDependency.SBOM.Basic
+public import FunctionalDependency.Eurocode.FlatTable
 public import FunctionalDependency.Eurocode.Steel
 public import FunctionalDependency.Eurocode.PortalFrame
 public import FunctionalDependency.Eurocode.RealIfc

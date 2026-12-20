@@ -134,22 +134,56 @@ some tuple of `T` agrees on `S` with a single tuple of `T`. -/
 def Lossless (T : Set (U → V)) (S : Finset U) (D : List (Finset U)) : Prop :=
   ∀ t : U → V, (∀ A ∈ D, ∃ u ∈ T, Agree A t u) → ∃ u ∈ T, Agree S t u
 
+/-- One split loses nothing: if each side is recovered from its parts, so is `S`. -/
+theorem Lossless.split {F : Set (Finset U × Finset U)} {T : Set (U → V)}
+    (hT : ∀ p ∈ F, Sat T p.1 p.2) {S X : Finset U} (hX : X ⊆ S) {D₁ D₂ : List (Finset U)}
+    (h₁ : Lossless T (determined F S X) D₁) (h₂ : Lossless T (X ∪ (S \ determined F S X)) D₂) :
+    Lossless T S (D₁ ++ D₂) := by
+  intro t h
+  obtain ⟨u, hu, htu⟩ := h₁ t fun A hA ↦ h A (List.mem_append_left _ hA)
+  obtain ⟨v, hv, htv⟩ := h₂ t fun A hA ↦ h A (List.mem_append_right _ hA)
+  have hXd : X ⊆ determined F S X := fun a ha ↦
+    mem_determined.2 ⟨hX ha, Derives.refl (Finset.singleton_subset_iff.2 ha)⟩
+  have hvu : Agree (determined F S X) v u :=
+    sat_of_derives hT (derives_determined F S X) v hv u hu fun a ha ↦
+      (htv a (Finset.mem_union_left _ ha)).symm.trans (htu a (hXd ha))
+  refine ⟨v, hv, fun a ha ↦ ?_⟩
+  by_cases hd : a ∈ determined F S X
+  · exact (htu a hd).trans (hvu a hd).symm
+  · exact htv a (Finset.mem_union_right _ (Finset.mem_sdiff.2 ⟨ha, hd⟩))
+
+omit [DecidableEq U] in
+/-- An unsplit schema loses nothing. -/
+theorem Lossless.refl (T : Set (U → V)) (S : Finset U) : Lossless T S [S] :=
+  fun _ h ↦ h S (List.mem_singleton.2 rfl)
+
 /-- **The decomposition is lossless** on every table that satisfies `F`. -/
 theorem lossless_decompose {F : Set (Finset U × Finset U)} {T : Set (U → V)}
-    (hT : ∀ p ∈ F, Sat T p.1 p.2) (S : Finset U) : Lossless T S (decompose F S) := by
-  refine decompose_induction (F := F) (P := fun S D ↦ Lossless T S D) ?_ ?_ S
-  · exact fun S _ t h ↦ h S (List.mem_singleton.2 rfl)
-  · intro S X D₁ D₂ hX h₁ h₂ t h
-    obtain ⟨u, hu, htu⟩ := h₁ t fun A hA ↦ h A (List.mem_append_left _ hA)
-    obtain ⟨v, hv, htv⟩ := h₂ t fun A hA ↦ h A (List.mem_append_right _ hA)
-    have hXd : X ⊆ determined F S X := fun a ha ↦
-      mem_determined.2 ⟨hX.1 ha, Derives.refl (Finset.singleton_subset_iff.2 ha)⟩
-    have hvu : Agree (determined F S X) v u :=
-      sat_of_derives hT (derives_determined F S X) v hv u hu fun a ha ↦
-        (htv a (Finset.mem_union_left _ ha)).symm.trans (htu a (hXd ha))
-    refine ⟨v, hv, fun a ha ↦ ?_⟩
-    by_cases hd : a ∈ determined F S X
-    · exact (htu a hd).trans (hvu a hd).symm
-    · exact htv a (Finset.mem_union_right _ (Finset.mem_sdiff.2 ⟨ha, hd⟩))
+    (hT : ∀ p ∈ F, Sat T p.1 p.2) (S : Finset U) : Lossless T S (decompose F S) :=
+  decompose_induction (F := F) (P := fun S D ↦ Lossless T S D) (fun S _ ↦ Lossless.refl T S)
+    (fun _ _ _ _ hX h₁ h₂ ↦ Lossless.split hT hX.1 h₁ h₂) S
+
+/-! ## Deciding the normal form -/
+
+/-- On a finite list of dependencies, what `X` determines in `S` is computed by the closure. -/
+theorem determined_eq (F : List (Finset U × Finset U)) (S X : Finset U) :
+    determined (deps F) S X = S ∩ attrClosure F X := by
+  ext a
+  rw [mem_determined, Finset.mem_inter, derives_iff_subset_attrClosure,
+    Finset.singleton_subset_iff]
+
+instance (F : List (Finset U × Finset U)) (S X : Finset U) :
+    Decidable (IsSuperkey (deps F) S X) :=
+  inferInstanceAs (Decidable (Derives (deps F) X S))
+
+instance (F : List (Finset U × Finset U)) (S X : Finset U) :
+    Decidable (Violates (deps F) S X) :=
+  inferInstanceAs (Decidable
+    (X ⊆ S ∧ (∃ a ∈ S, a ∉ X ∧ Derives (deps F) X {a}) ∧ ¬ IsSuperkey (deps F) S X))
+
+/-- The normal form is decidable, by trying every subset of `S`. -/
+instance (F : List (Finset U × Finset U)) (S : Finset U) : Decidable (BCNF (deps F) S) :=
+  decidable_of_iff (∀ X ∈ S.powerset, ¬ Violates (deps F) S X)
+    ⟨fun h X hX ↦ h X (Finset.mem_powerset.2 hX.1) hX, fun h X _ ↦ h X⟩
 
 end FunctionalDependency.Armstrong
