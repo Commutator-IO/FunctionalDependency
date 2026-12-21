@@ -20,4 +20,5 @@ public import FunctionalDependency.SBOM.ToolPair
 public import FunctionalDependency.SBOM.Vex
 public import FunctionalDependency.SBOM.VexBridge
 public import FunctionalDependency.SBOM.Nginx2Root
+public import FunctionalDependency.SBOM.Lock
 public import FunctionalDependency.Process.Alkylation

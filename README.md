@@ -60,7 +60,7 @@ An arrow from `A` to `B` means that `B` imports `A`; imports already implied by 
 out. Cylinders are data files written by the scripts from real documents; the modules of the
 `lean-pool` box are those of lean-pool's `RelationalDependencies`, the others are in this repository.
 The three applications rest on `Basic`; only `Eurocode/FlatTable.lean` also needs the theory of several
-dependencies. `Nginx2Root` stands alone: it uses Mathlib only.
+dependencies. `Nginx2Root` and `Lock` stand alone: they use Mathlib only.
 
 ```mermaid
 flowchart TD
@@ -97,6 +97,7 @@ flowchart TD
     SBOM_Requests["Requests<br>the requests package"]
     SBOM_RealDocs["RealDocs<br>Syft documents"]
     SBOM_ToolPair["ToolPair<br>Trivy against Syft"]
+    SBOM_Lock["Lock<br>manifest, lockfile, SBOM"]
     SBOM_Data_Requests[("Data.Requests")]
     SBOM_Data_Nginx[("Data.Nginx")]
     SBOM_Data_NginxTrivy[("Data.NginxTrivy")]
@@ -153,6 +154,10 @@ flowchart TD
     what the translation of VEX statements between the formats loses.
   - `SBOM/Nginx2Root.lean`: what a bill of materials decides about CVE-2026-123007: version,
     HTTP/2 and patch status are all needed.
+  - `SBOM/Lock.lean`: manifest, lockfile and SBOM as three views of a package. Semantic versions
+    form a linear order and npm's `^` and `~` are intervals of it; a hash table keyed by (name,
+    version) exists exactly when the lockfile's FD holds; every direct dependency found in the
+    shipped artefact satisfies the manifest's constraint.
 - `Process/Alkylation.lean`: a refinery stream. The alkylation `i-C₄H₁₀ + C₄H₈ → C₈H₁₈` balances
   every element, and an element balance gives the mass balance whatever the atomic masses; molar
   masses come from a table keyed by formula, but isobutane and n-butane share C₄H₁₀, so no
