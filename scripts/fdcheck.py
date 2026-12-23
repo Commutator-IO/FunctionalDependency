@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the article's checks on real files, without Lean (issue #14).
+"""Run the article's checks on real files, without Lean (issue #1).
 
 Usage:
     python3 -I scripts/fdcheck.py MODEL.ifc

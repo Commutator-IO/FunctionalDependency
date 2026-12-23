@@ -1,4 +1,4 @@
-# Tests of scripts/fdcheck.py (issue #14): Python standard library only, no Lean. The IFC test
+# Tests of scripts/fdcheck.py (issue #1): Python standard library only, no Lean. The IFC test
 # downloads Dlubal's Mymodel.ifc at the pinned commit and checks its SHA-256 first.
 name: fdcheck
 
