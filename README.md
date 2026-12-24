@@ -199,6 +199,12 @@ and `Quot.sound`. The CI runs both. `lake build` fetches lean-pool and TauCeti, 
 requires, but builds only the modules of `RelationalDependencies` that are imported, with
 Mathlib's compiled cache.
 
+## Article
+
+M. Hua, *Converting a bill of materials without loss: three engineering fields, checked in Lean*,
+[hexagon:2612.07054](https://hexagonmath.org/2612.07054v1), December 2026. The source is
+`docs/article/article.tex`, with a French version beside it.
+
 ## Related work
 
 T. Paviot, V. Fortineau and S. Lamouri, *Toposes as Bridges for Verifying Semantic
